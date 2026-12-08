@@ -82,7 +82,18 @@ export async function listarLibros(params?: {
   const q = (params?.q ?? '').trim().toLowerCase();
   const discFilter = (params?.disciplina ?? '').trim().toLowerCase();
 
-  const rows = await db
+  const conditions = [];
+  if (params?.usuarioId !== undefined) {
+    conditions.push(eq(libros.creadoPorId, params.usuarioId));
+  }
+  if (!params?.incluirInactivos) {
+    conditions.push(eq(libros.activo, true));
+  }
+  if (params?.disciplinaId) {
+    conditions.push(eq(libros.disciplinaId, params.disciplinaId));
+  }
+
+  const baseQuery = db
     .select({
       id: libros.id,
       titulo: libros.titulo,
@@ -105,15 +116,14 @@ export async function listarLibros(params?: {
       creadoEn: libros.creadoEn,
     })
     .from(libros)
-    .innerJoin(disciplinas, eq(libros.disciplinaId, disciplinas.id))
-    .orderBy(desc(libros.id));
+    .innerJoin(disciplinas, eq(libros.disciplinaId, disciplinas.id));
+
+  const rows =
+    conditions.length > 0
+      ? await baseQuery.where(and(...conditions)).orderBy(desc(libros.id))
+      : await baseQuery.orderBy(desc(libros.id));
 
   let filtered = rows.filter((r) => {
-    if (params?.usuarioId !== undefined && r.creadoPorId !== params.usuarioId) {
-      return false;
-    }
-    if (!params?.incluirInactivos && !r.activo) return false;
-    if (params?.disciplinaId && r.disciplinaId !== params.disciplinaId) return false;
     if (
       discFilter &&
       discFilter !== 'todas' &&
@@ -227,26 +237,29 @@ export async function obtenerContenidoLibro(
   options?: { usuarioId?: number }
 ): Promise<LibroContenidoDTO> {
   await ensureAppSchema();
-  const libro = await obtenerLibroPorId(libroId, {
-    usuarioId: options?.usuarioId,
-  });
 
-  const rows = await db
-    .select({
-      capituloIndex: capitulosRenglones.capituloIndex,
-      capituloTitulo: capitulosRenglones.capituloTitulo,
-      renglonIndex: capitulosRenglones.renglonIndex,
-      texto: capitulosRenglones.texto,
-      tipo: capitulosRenglones.tipo,
-      bloque: capitulosRenglones.bloque,
-      etiqueta: capitulosRenglones.etiqueta,
-    })
-    .from(capitulosRenglones)
-    .where(eq(capitulosRenglones.libroId, libroId))
-    .orderBy(
-      asc(capitulosRenglones.capituloIndex),
-      asc(capitulosRenglones.renglonIndex)
-    );
+  // Ejecutar consulta de metadatos del libro y renglones en PARALELO (ahorra 1 round-trip completo)
+  const [libro, rows] = await Promise.all([
+    obtenerLibroPorId(libroId, {
+      usuarioId: options?.usuarioId,
+    }),
+    db
+      .select({
+        capituloIndex: capitulosRenglones.capituloIndex,
+        capituloTitulo: capitulosRenglones.capituloTitulo,
+        renglonIndex: capitulosRenglones.renglonIndex,
+        texto: capitulosRenglones.texto,
+        tipo: capitulosRenglones.tipo,
+        bloque: capitulosRenglones.bloque,
+        etiqueta: capitulosRenglones.etiqueta,
+      })
+      .from(capitulosRenglones)
+      .where(eq(capitulosRenglones.libroId, libroId))
+      .orderBy(
+        asc(capitulosRenglones.capituloIndex),
+        asc(capitulosRenglones.renglonIndex)
+      ),
+  ]);
 
   const chapterMap = new Map<number, CapituloContenidoDTO>();
   for (const r of rows) {

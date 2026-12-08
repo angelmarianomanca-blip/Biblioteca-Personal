@@ -31,44 +31,46 @@ export async function listarDisciplinas(options?: {
       ? eq(disciplinas.usuarioId, options.usuarioId)
       : undefined;
 
-  const rows = whereClause
-    ? await db
-        .select({
-          id: disciplinas.id,
-          usuarioId: disciplinas.usuarioId,
-          nombre: disciplinas.nombre,
-          slug: disciplinas.slug,
-          activa: disciplinas.activa,
-          creadoEn: disciplinas.creadoEn,
-        })
-        .from(disciplinas)
-        .where(whereClause)
-        .orderBy(asc(disciplinas.id))
-    : await db
-        .select({
-          id: disciplinas.id,
-          usuarioId: disciplinas.usuarioId,
-          nombre: disciplinas.nombre,
-          slug: disciplinas.slug,
-          activa: disciplinas.activa,
-          creadoEn: disciplinas.creadoEn,
-        })
-        .from(disciplinas)
-        .orderBy(asc(disciplinas.id));
-
   const bookCountCondition =
     options?.usuarioId !== undefined
       ? and(eq(libros.activo, true), eq(libros.creadoPorId, options.usuarioId))
       : eq(libros.activo, true);
 
-  const counts = await db
-    .select({
-      disciplinaId: libros.disciplinaId,
-      total: sql<number>`count(*)`,
-    })
-    .from(libros)
-    .where(bookCountCondition)
-    .groupBy(libros.disciplinaId);
+  // Ambas consultas en paralelo (1 round-trip HTTP a Turso en lugar de 2)
+  const [rows, counts] = await Promise.all([
+    whereClause
+      ? db
+          .select({
+            id: disciplinas.id,
+            usuarioId: disciplinas.usuarioId,
+            nombre: disciplinas.nombre,
+            slug: disciplinas.slug,
+            activa: disciplinas.activa,
+            creadoEn: disciplinas.creadoEn,
+          })
+          .from(disciplinas)
+          .where(whereClause)
+          .orderBy(asc(disciplinas.id))
+      : db
+          .select({
+            id: disciplinas.id,
+            usuarioId: disciplinas.usuarioId,
+            nombre: disciplinas.nombre,
+            slug: disciplinas.slug,
+            activa: disciplinas.activa,
+            creadoEn: disciplinas.creadoEn,
+          })
+          .from(disciplinas)
+          .orderBy(asc(disciplinas.id)),
+    db
+      .select({
+        disciplinaId: libros.disciplinaId,
+        total: sql<number>`count(*)`,
+      })
+      .from(libros)
+      .where(bookCountCondition)
+      .groupBy(libros.disciplinaId),
+  ]);
 
   const countMap = new Map<number, number>();
   for (const c of counts) {

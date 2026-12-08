@@ -8,6 +8,10 @@
    ========================================================================== */
 
 :root {
+  --font-cormorant: 'Cormorant Garamond';
+  --font-jakarta: 'Plus Jakarta Sans';
+  --font-jetbrains: 'JetBrains Mono';
+
   --bg-obsidian: #100D0A;
   --bg-espresso: #16120E;
   --bg-walnut: #1E1914;
@@ -561,6 +565,29 @@ body {
 }
 .chunk-cell.is-error {
   background: #B9382C;
+}
+
+button, a {
+  touch-action: manipulation;
+}
+
+/* Optimización de pintura para capítulos largos en móviles */
+.editorial-cv {
+  content-visibility: auto;
+  contain-intrinsic-size: 1px 110px;
+}
+
+@media (hover: none), (max-width: 768px) {
+  .optical-focus-active .optical-line:not(.is-spoken) {
+    opacity: 0.36;
+    filter: none;
+    transform: none;
+  }
+  .arko-pill {
+    background: rgba(17, 14, 10, 0.92);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
 }
 
 @media (max-width: 640px) {

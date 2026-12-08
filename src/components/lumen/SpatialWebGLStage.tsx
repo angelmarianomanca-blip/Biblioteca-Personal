@@ -164,27 +164,42 @@ export function SpatialWebGLStage({ progressRef }: SpatialWebGLStageProps) {
     };
     window.addEventListener('mousemove', onMouseMove, { passive: true });
 
+    const isMobileOrLowPower =
+      typeof window !== 'undefined' &&
+      (window.innerWidth < 768 ||
+        (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+        (navigator as Navigator & { connection?: { saveData?: boolean } })
+          .connection?.saveData === true);
+
     const startFallbackLoop = () => {
       setUseFallback(true);
+      let lastScaled = -1;
       const renderFb = () => {
         if (disposed) return;
-        const n = SCENE_PATHS.length - 1;
-        const scaled = progressRef.current * n;
-        for (let i = 0; i <= n; i++) {
-          const el = fallbackRefs.current[i];
-          if (!el) continue;
-          const dist = Math.abs(scaled - i);
-          const op = Math.max(0, 1 - dist * 1.1);
-          const sc = prefersReduced ? 1 : 1.03 + (1 - Math.min(1, dist)) * 0.08;
-          el.style.opacity = op.toFixed(3);
-          el.style.transform = `scale(${sc.toFixed(3)})`;
+        if (!document.hidden && window.scrollY < window.innerHeight * 3.6) {
+          const n = SCENE_PATHS.length - 1;
+          const scaled = progressRef.current * n;
+          if (Math.abs(scaled - lastScaled) > 0.002) {
+            lastScaled = scaled;
+            for (let i = 0; i <= n; i++) {
+              const el = fallbackRefs.current[i];
+              if (!el) continue;
+              const dist = Math.abs(scaled - i);
+              const op = Math.max(0, 1 - dist * 1.1);
+              el.style.opacity = op.toFixed(3);
+              if (!prefersReduced && !isMobileOrLowPower) {
+                const sc = 1.02 + (1 - Math.min(1, dist)) * 0.06;
+                el.style.transform = `scale(${sc.toFixed(3)})`;
+              }
+            }
+          }
         }
         rafId = requestAnimationFrame(renderFb);
       };
       rafId = requestAnimationFrame(renderFb);
     };
 
-    if (prefersReduced || !canvas) {
+    if (prefersReduced || isMobileOrLowPower || !canvas) {
       startFallbackLoop();
       return () => {
         disposed = true;
@@ -295,6 +310,11 @@ export function SpatialWebGLStage({ progressRef }: SpatialWebGLStageProps) {
 
         const draw = () => {
           if (disposed) return;
+          // Pausar GPU cuando la pestaña está oculta o ya se scrolleó fuera del escenario
+          if (document.hidden || window.scrollY > window.innerHeight * 3.6) {
+            rafId = requestAnimationFrame(draw);
+            return;
+          }
           resize();
           curMouseX += (mouseX - curMouseX) * 0.06;
           curMouseY += (mouseY - curMouseY) * 0.06;
@@ -384,6 +404,8 @@ export function SpatialWebGLStage({ progressRef }: SpatialWebGLStageProps) {
             }}
             src={src}
             alt=""
+            loading={i === 0 ? 'eager' : 'lazy'}
+            decoding="async"
             className="fallback-scene-layer"
             style={{ opacity: i === 0 ? 1 : 0 }}
           />

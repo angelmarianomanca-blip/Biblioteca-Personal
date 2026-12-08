@@ -9,26 +9,35 @@ export const dynamic = 'force-dynamic';
 export default async function HomePage() {
   const user = await getCurrentUser();
 
+  // Visitantes sin sesión: cero consultas a Turso -> carga instantánea en móviles
+  if (!user) {
+    return (
+      <LandingClient
+        initialUser={null}
+        initialBooks={[]}
+        initialDisciplinas={[]}
+        initialStageBook={null}
+      />
+    );
+  }
+
   const [booksRes, disciplinas] = await Promise.all([
     listarLibros({
-      usuarioId: user ? user.id : undefined,
+      usuarioId: user.id,
       orden: 'recent',
       page: 1,
-      pageSize: 50,
+      pageSize: 24,
     }),
     listarDisciplinas({
-      usuarioId: user ? user.id : undefined,
+      usuarioId: user.id,
       soloActivas: true,
     }),
   ]);
 
-  const featured =
-    booksRes.data.find((b) => b.titulo === 'La Geometría del Silencio') ??
-    booksRes.data[0];
-
+  const featured = booksRes.data[0];
   const initialStageBook = featured
     ? await obtenerContenidoLibro(featured.id, {
-        usuarioId: user ? user.id : undefined,
+        usuarioId: user.id,
       }).catch(() => null)
     : null;
 

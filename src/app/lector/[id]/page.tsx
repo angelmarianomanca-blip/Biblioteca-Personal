@@ -32,18 +32,21 @@ export default async function LectorPage({
   }
 
   let contenido;
+  let initialProgress;
+  let initialNotas;
   try {
-    contenido = await obtenerContenidoLibro(libroId, { usuarioId: user.id });
+    // Ejecutar todas las lecturas en un único lote paralelo para apertura instantánea en móvil
+    [contenido, initialProgress, initialNotas] = await Promise.all([
+      obtenerContenidoLibro(libroId, { usuarioId: user.id }),
+      obtenerProgresoLibro(user, libroId),
+      listarNotasDeLibro(user, libroId),
+    ]);
   } catch {
     notFound();
   }
 
-  await registrarLectura(user, libroId).catch(() => {});
-
-  const [initialProgress, initialNotas] = await Promise.all([
-    obtenerProgresoLibro(user, libroId),
-    listarNotasDeLibro(user, libroId),
-  ]);
+  // Registrar lectura en segundo plano sin bloquear el renderizado del lector
+  void registrarLectura(user, libroId).catch(() => {});
 
   const queryLine =
     sp.line !== undefined && !Number.isNaN(Number(sp.line))

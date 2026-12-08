@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { eq } from 'drizzle-orm';
 import { db, usuarios, type RolUsuario } from '@/db';
@@ -47,10 +48,10 @@ export async function clearSessionCookie(): Promise<void> {
 }
 
 /**
- * Regla 1: Verificación de sesión y estado activo contra DB en cada request.
- * Si el usuario fue suspendido o perdió el rol, la revocación es inmediata.
+ * Regla 1: Verificación de sesión y estado activo contra DB por request.
+ * Memoizada con React cache() para evitar consultas duplicadas entre layout.tsx y page.tsx.
  */
-export async function getCurrentUser(): Promise<AuthUser | null> {
+export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   const payload = await verifySessionToken(token);
@@ -75,7 +76,7 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
     return null;
   }
   return user;
-}
+});
 
 export async function requireAuth(): Promise<AuthUser> {
   const user = await getCurrentUser();

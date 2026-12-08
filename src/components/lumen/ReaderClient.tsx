@@ -9,6 +9,7 @@ import {
   Compass,
   Download,
   FileText,
+  Headphones,
   ListTree,
   MessageSquareQuote,
   PanelLeftClose,
@@ -138,9 +139,16 @@ export function ReaderClient({
     querySkin ?? initialProgress?.pielPreferida ?? libro.pielPredeterminada
   );
   const [fontSize, setFontSize] = useState<number>(
-    initialProgress?.tamanoFuente ?? 23
+    initialProgress?.tamanoFuente ?? 22
   );
-  const [opticalFocus, setOpticalFocus] = useState(true);
+  // Modo Lectura (por defecto, sin consola flotante) vs. Modo Audiolibro (muestra consola de voz)
+  const [readerMode, setReaderMode] = useState<'lectura' | 'audiolibro'>(
+    queryAutoPlay ? 'audiolibro' : 'lectura'
+  );
+  const [opticalFocus, setOpticalFocus] = useState<boolean>(queryAutoPlay);
+  const readerModeRef = useRef<'lectura' | 'audiolibro'>(
+    queryAutoPlay ? 'audiolibro' : 'lectura'
+  );
 
   // Índice lateral desplegable/plegable
   const [tocOpen, setTocOpen] = useState(false);
@@ -180,6 +188,9 @@ export function ReaderClient({
   useEffect(() => {
     lineRef.current = renglonIndex;
   }, [renglonIndex]);
+  useEffect(() => {
+    readerModeRef.current = readerMode;
+  }, [readerMode]);
 
   const notesByLocation = useMemo(() => {
     const map = new Map<string, NotaRenglonDTO>();
@@ -451,7 +462,7 @@ export function ReaderClient({
           stopSpeech();
           router.push('/biblioteca');
         }
-      } else if (e.key === ' ') {
+      } else if (e.key === ' ' && readerModeRef.current === 'audiolibro') {
         e.preventDefault();
         if (isPlayingRef.current) stopSpeech();
         else startSpeech();
@@ -552,7 +563,21 @@ export function ReaderClient({
   const totalLinesInChapter = Math.max(1, currentChapter.renglones.length);
   const progressPct = Math.round(((renglonIndex + 1) / totalLinesInChapter) * 100);
 
-  // Helper para renderizar un renglón interactivo (con Foco Óptico + Marcador CR-01)
+  const switchReaderMode = useCallback(
+    (nextMode: 'lectura' | 'audiolibro') => {
+      readerModeRef.current = nextMode;
+      setReaderMode(nextMode);
+      if (nextMode === 'lectura') {
+        stopSpeech();
+        setOpticalFocus(false);
+      } else {
+        setOpticalFocus(true);
+      }
+    },
+    [stopSpeech]
+  );
+
+  // Helper para renderizar un renglón interactivo (en Lectura selecciona; en Audiolibro narra)
   const renderInteractiveLine = (
     r: RenglonContenidoDTO,
     idx: number,
@@ -566,11 +591,17 @@ export function ReaderClient({
         key={`${capituloIndex}-${r.renglonIndex}`}
         id={`fs-line-${idx}`}
         onClick={() => {
-          if (!opticalFocus) setOpticalFocus(true);
-          startSpeech(capituloIndex, idx);
+          lineRef.current = idx;
+          setRenglonIndex(idx);
+          if (readerModeRef.current === 'audiolibro') {
+            if (!opticalFocus) setOpticalFocus(true);
+            startSpeech(capituloIndex, idx);
+          }
         }}
         className={`optical-line scroll-mt-28 group ${extraClass} ${
-          isActive ? 'is-spoken' : ''
+          isActive && (readerMode === 'audiolibro' || opticalFocus || noteHere)
+            ? 'is-spoken'
+            : ''
         }`}
       >
         {noteHere && (
@@ -642,16 +673,15 @@ export function ReaderClient({
         />
       </div>
 
-      {/* Cabecera sticky adaptable a la piel activa */}
+      {/* Cabecera sticky ligera y adaptable a la piel activa */}
       <header
-        className="sticky top-0 z-40 backdrop-blur-xl border-b px-4 sm:px-6 py-3"
+        className="sticky top-0 z-40 border-b px-3 sm:px-6 py-2.5 sm:py-3"
         style={{
-          backgroundColor:
-            'color-mix(in srgb, var(--paper-outer) 88%, transparent)',
+          backgroundColor: 'var(--paper-outer)',
           borderColor: 'var(--paper-border)',
         }}
       >
-        <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
+        <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2 sm:gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
@@ -716,7 +746,53 @@ export function ReaderClient({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            {/* Selector Modo Lectura / Modo Audiolibro */}
+            <div
+              role="group"
+              aria-label="Modo de lectura o audiolibro"
+              className="flex items-center rounded-full border p-0.5 text-xs"
+              style={{
+                borderColor: 'var(--paper-border)',
+                backgroundColor: 'var(--paper-sheet)',
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => switchReaderMode('lectura')}
+                className={`px-2.5 sm:px-3 py-1 rounded-full font-semibold flex items-center gap-1.5 transition cursor-pointer ${
+                  readerMode === 'lectura'
+                    ? 'bg-[#D86928] text-white shadow-sm'
+                    : 'hover:opacity-80'
+                }`}
+                style={
+                  readerMode !== 'lectura'
+                    ? { color: 'var(--paper-muted)' }
+                    : undefined
+                }
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                <span>Lectura</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => switchReaderMode('audiolibro')}
+                className={`px-2.5 sm:px-3 py-1 rounded-full font-semibold flex items-center gap-1.5 transition cursor-pointer ${
+                  readerMode === 'audiolibro'
+                    ? 'bg-[#D86928] text-white shadow-sm'
+                    : 'hover:opacity-80'
+                }`}
+                style={
+                  readerMode !== 'audiolibro'
+                    ? { color: 'var(--paper-muted)' }
+                    : undefined
+                }
+              >
+                <Headphones className="w-3.5 h-3.5" />
+                <span>Audiolibro</span>
+              </button>
+            </div>
+
             {/* 4 Pieles Literarias */}
             <div
               className="flex items-center gap-1.5 px-2.5 py-1 rounded-full border"
@@ -767,25 +843,27 @@ export function ReaderClient({
               </button>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setOpticalFocus((f) => !f)}
-              className={
-                opticalFocus
-                  ? 'px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#D86928] text-white cursor-pointer'
-                  : 'px-3.5 py-1.5 rounded-full text-xs font-medium border cursor-pointer'
-              }
-              style={
-                !opticalFocus
-                  ? {
-                      borderColor: 'var(--paper-border)',
-                      color: 'var(--paper-ink)',
-                    }
-                  : undefined
-              }
-            >
-              {opticalFocus ? 'Foco: ON' : 'Foco: OFF'}
-            </button>
+            {readerMode === 'audiolibro' && (
+              <button
+                type="button"
+                onClick={() => setOpticalFocus((f) => !f)}
+                className={
+                  opticalFocus
+                    ? 'px-3 py-1.5 rounded-full text-xs font-semibold bg-[#D86928] text-white cursor-pointer'
+                    : 'px-3 py-1.5 rounded-full text-xs font-medium border cursor-pointer'
+                }
+                style={
+                  !opticalFocus
+                    ? {
+                        borderColor: 'var(--paper-border)',
+                        color: 'var(--paper-ink)',
+                      }
+                    : undefined
+                }
+              >
+                {opticalFocus ? 'Foco: ON' : 'Foco: OFF'}
+              </button>
+            )}
 
             {isAdmin && (
               <button
@@ -999,7 +1077,11 @@ export function ReaderClient({
           tocOpen ? 'lg:pl-80' : ''
         }`}
       >
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-10 pb-44">
+        <div
+          className={`max-w-3xl mx-auto px-3 sm:px-6 pt-6 sm:pt-10 ${
+            readerMode === 'audiolibro' ? 'pb-40' : 'pb-16'
+          }`}
+        >
           <article className="literary-sheet rounded-[2rem] px-6 sm:px-14 py-10 sm:py-14 shadow-2xl">
             {/* Encabezado corrido minimalista del pliego */}
             <div
@@ -1262,7 +1344,7 @@ export function ReaderClient({
                   return (
                     <div
                       key={`box-${gIdx}`}
-                      className={`editorial-callout ${variantClass}`}
+                      className={`editorial-callout editorial-cv ${variantClass}`}
                     >
                       {isCita && (
                         <span
@@ -1342,7 +1424,7 @@ export function ReaderClient({
 
                 // 4. Párrafo editorial clásico (capitular hundida real solo si es apto)
                 return (
-                  <div key={`par-${gIdx}`} className="space-y-1.5 my-2.5">
+                  <div key={`par-${gIdx}`} className="editorial-cv space-y-1.5 my-2.5">
                     {group.items.map(({ row, idx }) =>
                       renderInteractiveLine(
                         row,
@@ -1408,103 +1490,105 @@ export function ReaderClient({
         </div>
       </div>
 
-      {/* Consola Flotante Inferior de Audiolibro */}
-      <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 w-[94%] max-w-2xl">
-        <div className="arko-pill rounded-full px-5 sm:px-7 py-3.5 text-[#F4EFE6] flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div
-              className={`flex items-end gap-1 h-4 ${
-                isPlaying ? '' : 'is-paused'
-              }`}
-            >
-              <span className="acoustic-bar" />
-              <span className="acoustic-bar" />
-              <span className="acoustic-bar" />
-              <span className="acoustic-bar" />
-            </div>
-            <div className="leading-tight">
-              <p className="text-xs font-semibold">Audiolibro Óptico</p>
-              <p className="font-mono-num text-[10px] text-[#E5A962]">
-                Renglón {String(renglonIndex + 1).padStart(2, '0')} de{' '}
-                {String(totalLinesInChapter).padStart(2, '0')}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => stepLine(-1)}
-              className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
-              title="Renglón anterior"
-            >
-              ‹
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (isPlaying) stopSpeech();
-                else startSpeech();
-              }}
-              className="px-5 py-2 rounded-full bg-[#D86928] hover:bg-[#E57838] text-white text-xs font-semibold transition shadow-lg shadow-[#D86928]/30 cursor-pointer"
-            >
-              {isPlaying ? '⏸ Pausar' : '▶ Escuchar'}
-            </button>
-            <button
-              type="button"
-              onClick={() => stepLine(1)}
-              className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
-              title="Siguiente renglón"
-            >
-              ›
-            </button>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                const next = (speedIdx + 1) % SPEEDS.length;
-                setSpeedIdx(next);
-                speedIdxRef.current = next;
-                if (isPlaying) startSpeech(capituloIndex, renglonIndex);
-              }}
-              className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-mono-num text-[#E5A962] cursor-pointer"
-            >
-              {SPEEDS[speedIdx]}x
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                const next = !useTTS;
-                setUseTTS(next);
-                useTTSRef.current = next;
-                showToast(
-                  next
-                    ? 'Narración por voz sintetizada activa.'
-                    : 'Modo lectura guiada en silencio activo.'
-                );
-                if (isPlaying) startSpeech(capituloIndex, renglonIndex);
-              }}
-              className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs text-[#B6ABA0] cursor-pointer"
-            >
-              {useTTS ? 'Voz: ON' : 'Silencio'}
-            </button>
-            <button
-              type="button"
-              onClick={toggleRoomAmbience}
-              className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs text-[#B6ABA0] flex items-center gap-1.5 cursor-pointer"
-            >
-              <span
-                className={`w-1.5 h-1.5 rounded-full transition ${
-                  ambienceOn ? 'bg-[#E5A962] animate-pulse' : 'bg-white/35'
+      {/* Consola Flotante Inferior de Audiolibro (visible SOLO en Modo Audiolibro) */}
+      {readerMode === 'audiolibro' && (
+        <div className="fixed bottom-4 sm:bottom-5 left-1/2 -translate-x-1/2 z-50 w-[94%] max-w-2xl">
+          <div className="arko-pill rounded-full px-4 sm:px-7 py-3 sm:py-3.5 text-[#F4EFE6] flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+            <div className="flex items-center gap-3">
+              <div
+                className={`flex items-end gap-1 h-4 ${
+                  isPlaying ? '' : 'is-paused'
                 }`}
-              />
-              <span>{ambienceOn ? 'Sala: ON' : 'Sala'}</span>
-            </button>
+              >
+                <span className="acoustic-bar" />
+                <span className="acoustic-bar" />
+                <span className="acoustic-bar" />
+                <span className="acoustic-bar" />
+              </div>
+              <div className="leading-tight">
+                <p className="text-xs font-semibold">Audiolibro Óptico</p>
+                <p className="font-mono-num text-[10px] text-[#E5A962]">
+                  Renglón {String(renglonIndex + 1).padStart(2, '0')} de{' '}
+                  {String(totalLinesInChapter).padStart(2, '0')}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => stepLine(-1)}
+                className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
+                title="Renglón anterior"
+              >
+                ‹
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (isPlaying) stopSpeech();
+                  else startSpeech();
+                }}
+                className="px-5 py-2 rounded-full bg-[#D86928] hover:bg-[#E57838] text-white text-xs font-semibold transition shadow-lg shadow-[#D86928]/30 cursor-pointer"
+              >
+                {isPlaying ? '⏸ Pausar' : '▶ Escuchar'}
+              </button>
+              <button
+                type="button"
+                onClick={() => stepLine(1)}
+                className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
+                title="Siguiente renglón"
+              >
+                ›
+              </button>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const next = (speedIdx + 1) % SPEEDS.length;
+                  setSpeedIdx(next);
+                  speedIdxRef.current = next;
+                  if (isPlaying) startSpeech(capituloIndex, renglonIndex);
+                }}
+                className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-mono-num text-[#E5A962] cursor-pointer"
+              >
+                {SPEEDS[speedIdx]}x
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !useTTS;
+                  setUseTTS(next);
+                  useTTSRef.current = next;
+                  showToast(
+                    next
+                      ? 'Narración por voz sintetizada activa.'
+                      : 'Modo lectura guiada en silencio activo.'
+                  );
+                  if (isPlaying) startSpeech(capituloIndex, renglonIndex);
+                }}
+                className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs text-[#B6ABA0] cursor-pointer"
+              >
+                {useTTS ? 'Voz: ON' : 'Silencio'}
+              </button>
+              <button
+                type="button"
+                onClick={toggleRoomAmbience}
+                className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs text-[#B6ABA0] flex items-center gap-1.5 cursor-pointer"
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full transition ${
+                    ambienceOn ? 'bg-[#E5A962] animate-pulse' : 'bg-white/35'
+                  }`}
+                />
+                <span>{ambienceOn ? 'Sala: ON' : 'Sala'}</span>
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* PANEL LATERAL DE MARCADORES Y NOTAS POR RENGLÓN (CR-01) */}
       <Sheet open={notesSheetOpen} onOpenChange={setNotesSheetOpen}>
