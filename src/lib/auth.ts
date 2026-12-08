@@ -21,12 +21,15 @@ export interface AuthUser {
   creadoEn: string;
 }
 
+const USE_SECURE_COOKIE =
+  process.env.VERCEL === '1' || process.env.FORCE_SECURE_COOKIE === 'true';
+
 export async function setSessionCookie(token: string): Promise<void> {
   const cookieStore = await cookies();
   cookieStore.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
+    secure: USE_SECURE_COOKIE,
     path: '/',
     maxAge: SESSION_MAX_AGE_SECONDS,
   });
@@ -37,7 +40,7 @@ export async function clearSessionCookie(): Promise<void> {
   cookieStore.set(SESSION_COOKIE_NAME, '', {
     httpOnly: true,
     sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
+    secure: USE_SECURE_COOKIE,
     path: '/',
     maxAge: 0,
   });
