@@ -1,14 +1,14 @@
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import {
   capitulosRenglones,
-  client,
   db,
   disciplinas,
   libros,
   type PielLiteraria,
   type TipoBloque,
 } from '@/db';
-import { requireAdmin, type AuthUser } from '@/lib/auth';
+import { ensureAppSchema } from '@/db/ensure-schema';
+import type { AuthUser } from '@/lib/auth';
 import { ApiError, zodToApiError } from '@/lib/errors';
 import { updateLibroSchema } from '@/lib/schemas';
 import { normalizeText } from '@/lib/format';
@@ -30,6 +30,7 @@ export interface LibroDTO {
   colorLomo: string;
   colorAcento: string;
   activo: boolean;
+  creadoPorId: number | null;
   creadoEn: string;
 }
 
@@ -62,10 +63,11 @@ export interface LibroContenidoDTO {
 }
 
 /**
- * RF-C1 y RF-C2: Listado de catálogo con búsqueda, filtro por disciplina, orden y paginación.
- * Nunca expone archivoRuta (Regla 12).
+ * Listado de catálogo con búsqueda, filtro por disciplina, orden y paginación.
+ * Cuando se indica usuarioId, devuelve exclusivamente las obras de esa cuenta.
  */
 export async function listarLibros(params?: {
+  usuarioId?: number;
   q?: string;
   disciplina?: string;
   disciplinaId?: number;
@@ -74,6 +76,7 @@ export async function listarLibros(params?: {
   page?: number;
   pageSize?: number;
 }): Promise<{ data: LibroDTO[]; page: number; pageSize: number; total: number }> {
+  await ensureAppSchema();
   const page = Math.max(1, params?.page ?? 1);
   const pageSize = Math.min(100, Math.max(1, params?.pageSize ?? 20));
   const q = (params?.q ?? '').trim().toLowerCase();
@@ -98,6 +101,7 @@ export async function listarLibros(params?: {
       colorLomo: libros.colorLomo,
       colorAcento: libros.colorAcento,
       activo: libros.activo,
+      creadoPorId: libros.creadoPorId,
       creadoEn: libros.creadoEn,
     })
     .from(libros)
@@ -105,6 +109,9 @@ export async function listarLibros(params?: {
     .orderBy(desc(libros.id));
 
   let filtered = rows.filter((r) => {
+    if (params?.usuarioId !== undefined && r.creadoPorId !== params.usuarioId) {
+      return false;
+    }
     if (!params?.incluirInactivos && !r.activo) return false;
     if (params?.disciplinaId && r.disciplinaId !== params.disciplinaId) return false;
     if (
@@ -153,6 +160,7 @@ export async function listarLibros(params?: {
     colorLomo: r.colorLomo,
     colorAcento: r.colorAcento,
     activo: r.activo,
+    creadoPorId: r.creadoPorId,
     creadoEn: r.creadoEn,
   }));
 
@@ -160,12 +168,13 @@ export async function listarLibros(params?: {
 }
 
 /**
- * RF-L2 / RF-L3: Obtener metadatos de una obra por ID.
+ * Obtener metadatos de una obra por ID verificando propiedad cuando se pasa usuarioId.
  */
 export async function obtenerLibroPorId(
   libroId: number,
-  options?: { incluirInactivos?: boolean }
+  options?: { usuarioId?: number; incluirInactivos?: boolean }
 ): Promise<LibroDTO> {
+  await ensureAppSchema();
   const rows = await db
     .select({
       id: libros.id,
@@ -184,6 +193,7 @@ export async function obtenerLibroPorId(
       colorLomo: libros.colorLomo,
       colorAcento: libros.colorAcento,
       activo: libros.activo,
+      creadoPorId: libros.creadoPorId,
       creadoEn: libros.creadoEn,
     })
     .from(libros)
@@ -195,47 +205,31 @@ export async function obtenerLibroPorId(
   if (!row || (!options?.incluirInactivos && !row.activo)) {
     throw new ApiError(404, 'NO_ENCONTRADO', 'La obra solicitada no existe.');
   }
+  if (
+    options?.usuarioId !== undefined &&
+    row.creadoPorId !== options.usuarioId
+  ) {
+    throw new ApiError(
+      403,
+      'SIN_PERMISO',
+      'Esta obra pertenece a otra biblioteca privada.'
+    );
+  }
 
   return row;
 }
 
-let templateColsEnsured = false;
-
-async function ensureTemplateColumns(): Promise<void> {
-  if (templateColsEnsured) return;
-  try {
-    const info = await client.execute('PRAGMA table_info(capitulos_renglones)');
-    const cols = new Set(info.rows.map((r) => String(r.name)));
-    if (!cols.has('tipo')) {
-      await client.execute(
-        "ALTER TABLE capitulos_renglones ADD COLUMN tipo TEXT NOT NULL DEFAULT 'parrafo'"
-      );
-    }
-    if (!cols.has('bloque')) {
-      await client.execute(
-        'ALTER TABLE capitulos_renglones ADD COLUMN bloque INTEGER NOT NULL DEFAULT 0'
-      );
-    }
-    if (!cols.has('etiqueta')) {
-      await client.execute(
-        'ALTER TABLE capitulos_renglones ADD COLUMN etiqueta TEXT'
-      );
-    }
-    templateColsEnsured = true;
-  } catch {
-    // Si ya existen o falla por concurrencia, continuamos
-    templateColsEnsured = true;
-  }
-}
-
 /**
- * RF-L2 y RF-L3: Obtener capítulos y renglones indexados (<1s sin abrir PDF binario).
+ * Obtener capítulos, subtítulos e índice jerárquico de una obra.
  */
 export async function obtenerContenidoLibro(
-  libroId: number
+  libroId: number,
+  options?: { usuarioId?: number }
 ): Promise<LibroContenidoDTO> {
-  await ensureTemplateColumns();
-  const libro = await obtenerLibroPorId(libroId);
+  await ensureAppSchema();
+  const libro = await obtenerLibroPorId(libroId, {
+    usuarioId: options?.usuarioId,
+  });
 
   const rows = await db
     .select({
@@ -278,7 +272,6 @@ export async function obtenerContenidoLibro(
     (a, b) => a.capituloIndex - b.capituloIndex
   );
 
-  // Construir índice jerárquico (Nivel 1: Títulos de capítulo, Nivel 2: Subtítulos)
   const indice: IndiceItemDTO[] = [];
   for (const ch of capitulos) {
     indice.push({
@@ -308,15 +301,14 @@ export async function obtenerContenidoLibro(
 }
 
 /**
- * RF-C3 / Regla 2 y 6: Editar metadatos o dar baja lógica una obra (solo Admin).
+ * Editar metadatos o dar de baja lógica una obra propia.
  */
 export async function actualizarLibro(
   actor: AuthUser,
   libroId: number,
   input: unknown
 ): Promise<LibroDTO> {
-  requireAdmin(actor);
-
+  await ensureAppSchema();
   const parsed = updateLibroSchema.safeParse(input);
   if (!parsed.success) throw zodToApiError(parsed.error);
 
@@ -329,15 +321,22 @@ export async function actualizarLibro(
   if (!existing) {
     throw new ApiError(404, 'NO_ENCONTRADO', 'Obra no encontrada.');
   }
+  if (existing.creadoPorId !== actor.id) {
+    throw new ApiError(
+      403,
+      'SIN_PERMISO',
+      'No tenés permiso para modificar una obra de otra biblioteca.'
+    );
+  }
 
   if (parsed.data.disciplinaId !== undefined) {
     const [disc] = await db
-      .select({ id: disciplinas.id })
+      .select({ id: disciplinas.id, usuarioId: disciplinas.usuarioId })
       .from(disciplinas)
       .where(eq(disciplinas.id, parsed.data.disciplinaId))
       .limit(1);
-    if (!disc) {
-      throw new ApiError(422, 'VALIDACION', 'La disciplina seleccionada no existe.', [
+    if (!disc || disc.usuarioId !== actor.id) {
+      throw new ApiError(422, 'VALIDACION', 'La disciplina seleccionada no pertenece a tu biblioteca.', [
         { campo: 'disciplinaId', mensaje: 'Disciplina inválida.' },
       ]);
     }
@@ -353,11 +352,14 @@ export async function actualizarLibro(
 
   await db.update(libros).set(updates).where(eq(libros.id, libroId));
 
-  return obtenerLibroPorId(libroId, { incluirInactivos: true });
+  return obtenerLibroPorId(libroId, {
+    usuarioId: actor.id,
+    incluirInactivos: true,
+  });
 }
 
 /**
- * Regla 11: Contador de lecturas auditable mediante servicio controlado.
+ * Contador de lecturas auditable sobre una obra propia.
  */
 export async function registrarLectura(
   actor: AuthUser,
@@ -370,7 +372,13 @@ export async function registrarLectura(
   const [updated] = await db
     .update(libros)
     .set({ lecturas: sql`${libros.lecturas} + 1` })
-    .where(and(eq(libros.id, libroId), eq(libros.activo, true)))
+    .where(
+      and(
+        eq(libros.id, libroId),
+        eq(libros.activo, true),
+        eq(libros.creadoPorId, actor.id)
+      )
+    )
     .returning({ id: libros.id, lecturas: libros.lecturas });
 
   if (!updated) {

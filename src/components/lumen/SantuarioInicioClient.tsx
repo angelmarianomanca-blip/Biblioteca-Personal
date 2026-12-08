@@ -21,10 +21,8 @@ export function SantuarioInicioClient({
   const router = useRouter();
   const [uploadOpen, setUploadOpen] = useState(false);
 
-  const { usuario, continuarLectura, recientes, kpisAdmin } = santuario;
-  const isAdmin = usuario.rol === 'admin';
+  const { usuario, continuarLectura, recientes, resumen } = santuario;
   const firstName = usuario.nombre.split(' ')[0];
-
   const fallbackBook = recientes[0] ?? null;
 
   return (
@@ -32,25 +30,23 @@ export function SantuarioInicioClient({
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <p className="text-[11px] uppercase tracking-[0.24em] text-[#D86928] font-semibold">
-            SANTUARIO PERSONAL
+            MI SANTUARIO PERSONAL
           </p>
           <h1 className="font-editorial text-4xl sm:text-5xl font-medium mt-1">
-            Buenas noches, {firstName}
+            Hola, {firstName}
           </h1>
         </div>
 
-        {isAdmin && (
-          <button
-            type="button"
-            onClick={() => setUploadOpen(true)}
-            className="px-5 py-2.5 rounded-full bg-[#D86928] hover:bg-[#E57838] text-white text-xs font-semibold transition cursor-pointer w-fit"
-          >
-            + Ingestar PDF Pesado
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => setUploadOpen(true)}
+          className="px-5 py-2.5 rounded-full bg-[#D86928] hover:bg-[#E57838] text-white text-xs font-semibold transition cursor-pointer w-fit"
+        >
+          + Subir PDF
+        </button>
       </div>
 
-      {/* Tarjeta Continuar Lectura */}
+      {/* Tarjeta Continuar Lectura o Bienvenida para cuentas nuevas */}
       {continuarLectura ? (
         <div className="rounded-3xl bg-[#16120E] border border-white/[0.08] p-5 sm:p-7 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
           <div className="md:col-span-5 rounded-2xl overflow-hidden aspect-[16/10] relative border border-white/10">
@@ -119,60 +115,69 @@ export function SantuarioInicioClient({
             Abrir primera obra ↗
           </Link>
         </div>
-      ) : null}
-
-      {/* KPIs de Gobierno (SOLO ADMIN — RF-B2) */}
-      {isAdmin && kpisAdmin && (
-        <div className="space-y-3">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="p-5 rounded-2xl bg-[#16120E] border border-white/[0.08]">
-              <p className="text-[11px] uppercase tracking-wider text-[#857B70]">
-                Volúmenes
-              </p>
-              <p className="font-editorial text-4xl text-[#F4EFE6] mt-1">
-                {kpisAdmin.volumenes}
-              </p>
-            </div>
-            <div className="p-5 rounded-2xl bg-[#16120E] border border-white/[0.08]">
-              <p className="text-[11px] uppercase tracking-wider text-[#857B70]">
-                Disciplinas
-              </p>
-              <p className="font-editorial text-4xl text-[#F4EFE6] mt-1">
-                {kpisAdmin.disciplinasActivas}
-              </p>
-            </div>
-            <div className="p-5 rounded-2xl bg-[#16120E] border border-white/[0.08]">
-              <p className="text-[11px] uppercase tracking-wider text-[#857B70]">
-                Lectores Activos
-              </p>
-              <p className="font-editorial text-4xl text-[#F4EFE6] mt-1">
-                {kpisAdmin.lectoresActivos}
-              </p>
-            </div>
-            <div className="p-5 rounded-2xl bg-[#16120E] border border-white/[0.08]">
-              <p className="text-[11px] uppercase tracking-wider text-[#857B70]">
-                Acervo PDF
-              </p>
-              <p className="font-editorial text-4xl text-[#E5A962] mt-1">
-                {kpisAdmin.almacenamientoGb.toFixed(2)} GB
-              </p>
-              <p className="text-[10px] text-[#857B70] mt-1">
-                Cuota: {kpisAdmin.cuotaGb} GB ({kpisAdmin.porcentajeCuota}%)
-              </p>
-            </div>
+      ) : (
+        <div className="rounded-3xl bg-[#16120E] border border-dashed border-[#E5A962]/35 p-8 text-center space-y-3">
+          <p className="text-[10px] uppercase tracking-[0.24em] text-[#D86928] font-semibold">
+            TU BIBLIOTECA ESTÁ LISTA
+          </p>
+          <h2 className="font-editorial text-3xl sm:text-4xl text-[#F4EFE6]">
+            Subí tu primer libro en PDF
+          </h2>
+          <p className="text-xs text-[#B6ABA0] max-w-md mx-auto leading-relaxed">
+            Se maquetará automáticamente con la Plantilla Editorial, índice lateral
+            de títulos y subtítulos, 4 pieles de lectura y audiolibro con foco óptico.
+          </p>
+          <div className="pt-2">
+            <button
+              type="button"
+              onClick={() => setUploadOpen(true)}
+              className="px-6 py-2.5 rounded-full bg-[#D86928] hover:bg-[#E57838] text-white text-xs font-semibold transition cursor-pointer"
+            >
+              + Cargar mi primer PDF
+            </button>
           </div>
-
-          {kpisAdmin.alertaCuota && (
-            <div className="rounded-2xl border border-[#E5A962]/45 bg-[#E5A962]/10 px-4 py-3 text-xs text-[#F4EFE6] flex items-center justify-between">
-              <span>
-                Alerta de cuota (RI5): El almacenamiento PDF alcanzó el{' '}
-                <strong>{kpisAdmin.porcentajeCuota}%</strong> de la cuota configurada (
-                {kpisAdmin.cuotaGb} GB).
-              </span>
-            </div>
-          )}
         </div>
       )}
+
+      {/* Métricas personales de tu biblioteca */}
+      <div className="space-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="p-5 rounded-2xl bg-[#16120E] border border-white/[0.08]">
+            <p className="text-[11px] uppercase tracking-wider text-[#857B70]">
+              Mis Volúmenes
+            </p>
+            <p className="font-editorial text-4xl text-[#F4EFE6] mt-1">
+              {resumen.volumenes}
+            </p>
+          </div>
+          <div className="p-5 rounded-2xl bg-[#16120E] border border-white/[0.08]">
+            <p className="text-[11px] uppercase tracking-wider text-[#857B70]">
+              Mis Disciplinas
+            </p>
+            <p className="font-editorial text-4xl text-[#F4EFE6] mt-1">
+              {resumen.disciplinasActivas}
+            </p>
+          </div>
+          <div className="p-5 rounded-2xl bg-[#16120E] border border-white/[0.08]">
+            <p className="text-[11px] uppercase tracking-wider text-[#857B70]">
+              Mi Acervo PDF
+            </p>
+            <p className="font-editorial text-4xl text-[#E5A962] mt-1">
+              {resumen.almacenamientoGb.toFixed(2)} GB
+            </p>
+            <p className="text-[10px] text-[#857B70] mt-1">
+              Cuota: {resumen.cuotaGb} GB ({resumen.porcentajeCuota}%)
+            </p>
+          </div>
+        </div>
+
+        {resumen.alertaCuota && (
+          <div className="rounded-2xl border border-[#E5A962]/45 bg-[#E5A962]/10 px-4 py-3 text-xs text-[#F4EFE6]">
+            Tu almacenamiento PDF alcanzó el <strong>{resumen.porcentajeCuota}%</strong>{' '}
+            de la cuota configurada ({resumen.cuotaGb} GB).
+          </div>
+        )}
+      </div>
 
       {/* Ediciones Recientes */}
       <div>
@@ -190,7 +195,7 @@ export function SantuarioInicioClient({
 
         {recientes.length === 0 ? (
           <div className="rounded-3xl bg-[#16120E] border border-white/10 p-10 text-center text-xs text-[#857B70]">
-            Aún no hay ediciones cargadas en el acervo.
+            Aún no subiste libros a tu biblioteca personal.
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -201,14 +206,12 @@ export function SantuarioInicioClient({
         )}
       </div>
 
-      {isAdmin && (
-        <UploadPdfModal
-          open={uploadOpen}
-          onOpenChange={setUploadOpen}
-          disciplinas={disciplinas}
-          onPublished={() => router.refresh()}
-        />
-      )}
+      <UploadPdfModal
+        open={uploadOpen}
+        onOpenChange={setUploadOpen}
+        disciplinas={disciplinas}
+        onPublished={() => router.refresh()}
+      />
     </section>
   );
 }

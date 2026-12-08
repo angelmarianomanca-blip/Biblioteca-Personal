@@ -13,7 +13,7 @@ export default async function BibliotecaHomePage() {
 
   const [santuario, disciplinas] = await Promise.all([
     obtenerSantuario(user),
-    listarDisciplinas({ soloActivas: false }),
+    listarDisciplinas({ usuarioId: user.id, soloActivas: false }),
   ]);
 
   return <SantuarioInicioClient santuario={santuario} disciplinas={disciplinas} />;

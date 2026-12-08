@@ -7,10 +7,48 @@ export const loginSchema = z.object({
   email: z
     .string({ required_error: 'El correo es obligatorio.' })
     .trim()
-    .email('Ingresá un correo válido (ej. laura@biblioteca.personal).'),
+    .email('Ingresá un correo válido.'),
   password: z
     .string({ required_error: 'La contraseña es obligatoria.' })
     .min(4, 'Ingresá al menos 4 caracteres.'),
+});
+
+export const registerSchema = z.object({
+  nombre: z
+    .string({ required_error: 'El nombre es obligatorio.' })
+    .trim()
+    .min(2, 'Ingresá tu nombre (mínimo 2 caracteres).')
+    .max(120),
+  email: z
+    .string({ required_error: 'El correo es obligatorio.' })
+    .trim()
+    .email('Ingresá un correo electrónico válido.'),
+  password: z
+    .string({ required_error: 'La contraseña es obligatoria.' })
+    .min(8, 'La contraseña debe tener al menos 8 caracteres.')
+    .max(100, 'La contraseña es demasiado larga.'),
+});
+
+export const forgotPasswordSchema = z.object({
+  email: z
+    .string({ required_error: 'El correo es obligatorio.' })
+    .trim()
+    .email('Ingresá un correo electrónico válido.'),
+});
+
+export const resetPasswordSchema = z.object({
+  email: z
+    .string({ required_error: 'El correo es obligatorio.' })
+    .trim()
+    .email('Ingresá un correo electrónico válido.'),
+  codigo: z
+    .string({ required_error: 'El código es obligatorio.' })
+    .trim()
+    .regex(/^\d{6}$/, 'El código de recuperación debe tener 6 dígitos.'),
+  passwordNueva: z
+    .string({ required_error: 'La nueva contraseña es obligatoria.' })
+    .min(8, 'La nueva contraseña debe tener al menos 8 caracteres.')
+    .max(100, 'La contraseña es demasiado larga.'),
 });
 
 export const changePasswordSchema = z.object({
@@ -116,20 +154,6 @@ export const finalizarIngestaSchema = z.object({
   disciplinaId: z.number().int().positive('Seleccioná una disciplina válida.'),
   pielPredeterminada: pielSchema.default('marfil'),
   usarIA: z.boolean().optional().default(true),
-});
-
-export const simularIngestaSchema = z.object({
-  titulo: z.string().trim().min(2).max(200).default('Poética de la Luz Mediterránea'),
-  autor: z.string().trim().min(2).max(160).default('Valeria Montalvo'),
-  subtitulo: z
-    .string()
-    .trim()
-    .max(400)
-    .optional()
-    .default('Edición digital recién maquetada a partir de volumen PDF de 285 MB'),
-  disciplinaId: z.number().int().positive(),
-  pielPredeterminada: pielSchema.default('marfil'),
-  tamanoMb: z.number().positive().max(500).default(285),
 });
 
 export const upsertProgresoSchema = z.object({

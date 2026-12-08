@@ -33,12 +33,11 @@ export default async function LectorPage({
 
   let contenido;
   try {
-    contenido = await obtenerContenidoLibro(libroId);
+    contenido = await obtenerContenidoLibro(libroId, { usuarioId: user.id });
   } catch {
     notFound();
   }
 
-  // Regla 11: Registrar lectura auditable mediante servicio
   await registrarLectura(user, libroId).catch(() => {});
 
   const [initialProgress, initialNotas] = await Promise.all([
@@ -61,7 +60,7 @@ export default async function LectorPage({
       contenido={contenido}
       initialProgress={initialProgress}
       initialNotas={initialNotas}
-      isAdmin={user.rol === 'admin'}
+      isAdmin={true}
       queryLine={queryLine}
       querySkin={querySkin}
       queryAutoPlay={queryAutoPlay}

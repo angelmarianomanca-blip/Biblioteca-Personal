@@ -7,19 +7,29 @@ import { LandingClient } from '@/components/lumen/LandingClient';
 export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
-  const [user, booksRes, disciplinas] = await Promise.all([
-    getCurrentUser(),
-    listarLibros({ orden: 'recent', page: 1, pageSize: 50 }),
-    listarDisciplinas({ soloActivas: true }),
+  const user = await getCurrentUser();
+
+  const [booksRes, disciplinas] = await Promise.all([
+    listarLibros({
+      usuarioId: user ? user.id : undefined,
+      orden: 'recent',
+      page: 1,
+      pageSize: 50,
+    }),
+    listarDisciplinas({
+      usuarioId: user ? user.id : undefined,
+      soloActivas: true,
+    }),
   ]);
 
-  // Ordenar para mostrar "La Geometría del Silencio" primero en el Atril si existe
   const featured =
     booksRes.data.find((b) => b.titulo === 'La Geometría del Silencio') ??
     booksRes.data[0];
 
   const initialStageBook = featured
-    ? await obtenerContenidoLibro(featured.id).catch(() => null)
+    ? await obtenerContenidoLibro(featured.id, {
+        usuarioId: user ? user.id : undefined,
+      }).catch(() => null)
     : null;
 
   return (

@@ -59,11 +59,11 @@ export function PerfilClient({ user }: PerfilClientProps) {
           IDENTIDAD Y SEGURIDAD
         </p>
         <h1 className="font-editorial text-4xl sm:text-5xl font-medium mt-1">
-          Mi Perfil Editorial
+          Mi Perfil
         </h1>
       </div>
 
-      {/* Datos del miembro */}
+      {/* Datos de la cuenta */}
       <div className="rounded-3xl bg-[#16120E] border border-white/[0.08] p-6 sm:p-8 grid grid-cols-1 sm:grid-cols-2 gap-5">
         <div>
           <p className="text-[10px] uppercase tracking-[0.2em] text-[#857B70]">
@@ -81,10 +81,10 @@ export function PerfilClient({ user }: PerfilClientProps) {
         </div>
         <div>
           <p className="text-[10px] uppercase tracking-[0.2em] text-[#857B70]">
-            Rol asignado
+            Espacio
           </p>
           <span className="inline-block mt-2 px-3 py-1 rounded-full text-xs font-semibold bg-[#D86928]/20 text-[#E78B52]">
-            {user.rol === 'admin' ? 'Administrador' : 'Lector'}
+            Biblioteca Privada
           </span>
         </div>
         <div>

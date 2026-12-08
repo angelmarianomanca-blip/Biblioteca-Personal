@@ -26,15 +26,10 @@ export function WorkspaceShell({
   const [uploadOpen, setUploadOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
-  const isAdmin = user.rol === 'admin';
-
   const navItems = [
     { href: '/biblioteca', label: 'Mi Santuario', exact: true },
-    { href: '/biblioteca/catalogo', label: 'Acervo Completo', exact: false },
+    { href: '/biblioteca/catalogo', label: 'Mi Acervo', exact: false },
     { href: '/biblioteca/disciplinas', label: 'Disciplinas', exact: false },
-    ...(isAdmin
-      ? [{ href: '/biblioteca/usuarios', label: 'Usuarios y Roles', exact: false }]
-      : []),
     { href: '/perfil', label: 'Mi Perfil', exact: true },
   ];
 
@@ -58,9 +53,11 @@ export function WorkspaceShell({
       {/* Sidebar fijo en escritorio */}
       <aside className="hidden lg:flex lg:w-64 lg:fixed lg:inset-y-0 lg:left-0 bg-[#15110D] border-r border-white/[0.08] p-6 flex-col justify-between z-30">
         <div>
-          <Link href="/" className="flex items-center gap-2.5 mb-8 group">
+          <Link href="/biblioteca" className="flex items-center gap-2.5 mb-8 group">
             <span className="w-2.5 h-2.5 rounded-full bg-[#D86928]" />
-            <span className="text-sm font-semibold tracking-[0.24em] uppercase">Biblioteca</span>
+            <span className="text-sm font-semibold tracking-[0.24em] uppercase">
+              Biblioteca
+            </span>
           </Link>
 
           <nav className="space-y-1.5">
@@ -83,15 +80,13 @@ export function WorkspaceShell({
             })}
           </nav>
 
-          {isAdmin && (
-            <button
-              type="button"
-              onClick={() => setUploadOpen(true)}
-              className="mt-4 w-full px-4 py-2.5 rounded-xl border border-dashed border-[#E5A962]/45 text-[#E5A962] hover:bg-[#E5A962]/10 text-xs font-semibold text-left transition cursor-pointer"
-            >
-              + Subir PDF Pesado
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => setUploadOpen(true)}
+            className="mt-4 w-full px-4 py-2.5 rounded-xl border border-dashed border-[#E5A962]/45 text-[#E5A962] hover:bg-[#E5A962]/10 text-xs font-semibold text-left transition cursor-pointer"
+          >
+            + Subir PDF
+          </button>
         </div>
 
         <div className="space-y-3 pt-5 border-t border-white/[0.08]">
@@ -102,7 +97,7 @@ export function WorkspaceShell({
             <p className="text-[11px] text-[#857B70] truncate">{user.email}</p>
             <div className="mt-2.5 flex items-center justify-between gap-2">
               <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#D86928]/20 text-[#E78B52]">
-                {isAdmin ? 'Administrador' : 'Lector'}
+                Cuenta personal
               </span>
               <button
                 type="button"
@@ -119,13 +114,6 @@ export function WorkspaceShell({
             label="Descargar en celular"
             className="w-full px-3 py-2 rounded-xl text-xs text-[#E5A962] hover:bg-[#E5A962]/10 text-left transition flex items-center gap-2 cursor-pointer"
           />
-
-          <Link
-            href="/"
-            className="block w-full px-3 py-2 rounded-xl text-xs text-[#B6ABA0] hover:bg-white/[0.05] hover:text-white text-left transition"
-          >
-            ← Volver al Recorrido 3D
-          </Link>
         </div>
       </aside>
 
@@ -133,28 +121,23 @@ export function WorkspaceShell({
       <header className="lg:hidden sticky top-0 z-30 bg-[#15110D]/95 backdrop-blur-md border-b border-white/10 px-4 py-3 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <Link
-            href="/"
-            className="text-xs font-semibold tracking-[0.25em] text-[#F4EFE6]"
+            href="/biblioteca"
+            className="text-xs font-semibold tracking-[0.25em] text-[#F4EFE6] uppercase"
           >
-            ← BIBLIOTECA
+            BIBLIOTECA
           </Link>
           <div className="flex items-center gap-2">
             <InstallAppButton
               label="App"
               className="px-2.5 py-1 rounded-full bg-[#E5A962]/15 text-[#E5A962] text-[11px] font-medium flex items-center gap-1 cursor-pointer"
             />
-            <span className="px-2.5 py-1 rounded-full bg-white/10 text-[11px] text-[#F4EFE6]">
-              {isAdmin ? 'Admin' : 'Lector'}
-            </span>
-            {isAdmin && (
-              <button
-                type="button"
-                onClick={() => setUploadOpen(true)}
-                className="px-3 py-1 rounded-full bg-[#D86928] text-white text-[11px] font-semibold cursor-pointer"
-              >
-                + PDF
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => setUploadOpen(true)}
+              className="px-3 py-1 rounded-full bg-[#D86928] text-white text-[11px] font-semibold cursor-pointer"
+            >
+              + PDF
+            </button>
             <button
               type="button"
               onClick={() => void handleLogout()}
@@ -189,14 +172,12 @@ export function WorkspaceShell({
         {children}
       </main>
 
-      {isAdmin && (
-        <UploadPdfModal
-          open={uploadOpen}
-          onOpenChange={setUploadOpen}
-          disciplinas={disciplinas}
-          onPublished={() => router.refresh()}
-        />
-      )}
+      <UploadPdfModal
+        open={uploadOpen}
+        onOpenChange={setUploadOpen}
+        disciplinas={disciplinas}
+        onPublished={() => router.refresh()}
+      />
     </div>
   );
 }

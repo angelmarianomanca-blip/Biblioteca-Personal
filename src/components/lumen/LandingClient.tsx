@@ -41,12 +41,12 @@ const FAQ_ITEMS = [
     a: 'Cada párrafo se tokeniza en oraciones editoriales independientes. Al pulsar Play o tocar cualquier renglón, Biblioteca aplica un halo ámbar sobre la línea activa y desenfoca sutilmente las líneas vecinas (2.2px), sincronizando Web Speech API con un temporizador inteligente de cadencia.',
   },
   {
-    q: '¿Qué diferencia existe entre el rol Administrador y el rol Lector?',
-    a: 'Los Administradores disponen de ingesta de PDFs pesados con maquetación en vivo, creación y activación de disciplinas, panel de métricas de almacenamiento y gestión de usuarios. Los Lectores disfrutan de una experiencia pura de lectura, audiolibro, notas exportables en Markdown y seguimiento exacto de progreso.',
+    q: '¿Cada persona tiene su propia biblioteca privada con su cuenta?',
+    a: 'Sí. Al crear tu cuenta gratuita disponés de tu propio espacio privado para subir tus PDFs, organizar tus disciplinas, guardar tu progreso de lectura exacto y llevar tus notas exportables en Markdown, completamente aislado de otras cuentas.',
   },
   {
     q: '¿Puedo cambiar entre las 4 pieles literarias incluso después de haber subido un libro?',
-    a: 'Sí. Aunque el Administrador asigna una plantilla editorial predeterminada (Marfil Clásico, Sepia Pergamino, Tinta Nocturna o Bosque Botánico) al publicar el PDF, cada lector puede alternar la piel y el cuerpo tipográfico en tiempo real según la luz de su entorno.',
+    a: 'Sí. Aunque elegís una plantilla editorial predeterminada (Marfil Clásico, Sepia Pergamino, Tinta Nocturna o Bosque Botánico) al subir cada PDF, podés alternar la piel, el cuerpo tipográfico y el índice lateral en tiempo real según la luz de tu entorno.',
   },
 ];
 
@@ -130,7 +130,7 @@ export function LandingClient({
   // FAQ
   const [openFaqs, setOpenFaqs] = useState<Record<number, boolean>>({ 0: true });
 
-  const isAdmin = initialUser?.rol === 'admin';
+  const isLoggedIn = Boolean(initialUser);
 
   const stageLines = useMemo(() => {
     if (!stageContent || stageContent.capitulos.length === 0) return [];
@@ -482,14 +482,10 @@ export function LandingClient({
     setStageSkin(skin);
   }
 
-  function handleAdminAction(action: 'upload' | 'category') {
+  function handlePersonalAction(action: 'upload' | 'category') {
     if (!initialUser) {
-      showToast('Iniciá sesión como Administrador para cargar PDFs o gestionar disciplinas.', 'warn');
+      showToast('Iniciá sesión o creá tu cuenta para cargar PDFs y organizar tus disciplinas.', 'warn');
       router.push('/login');
-      return;
-    }
-    if (!isAdmin) {
-      showToast('Permiso restringido: esta acción es exclusiva de Administradores.', 'warn');
       return;
     }
     if (action === 'upload') setUploadOpen(true);
@@ -646,25 +642,16 @@ export function LandingClient({
                 href="/biblioteca"
                 className="px-3 py-1 rounded-full text-[11px] font-medium text-[#F4EFE6] hover:bg-white/[0.08] transition flex items-center gap-1.5"
               >
-                <span
-                  className={`w-2 h-2 rounded-full ${
-                    isAdmin ? 'bg-[#D86928]' : 'bg-[#E5A962]'
-                  }`}
-                />
-                <span>
-                  {initialUser.nombre.split(' ')[0]} ·{' '}
-                  {isAdmin ? 'Admin' : 'Lector'}
-                </span>
+                <span className="w-2 h-2 rounded-full bg-[#D86928]" />
+                <span>{initialUser.nombre.split(' ')[0]}</span>
               </Link>
-              {isAdmin && (
-                <button
-                  type="button"
-                  onClick={() => setUploadOpen(true)}
-                  className="px-3 py-1 rounded-full text-[11px] font-semibold bg-white/[0.07] hover:bg-white/[0.14] text-[#E5A962] transition cursor-pointer"
-                >
-                  + Cargar PDF
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => setUploadOpen(true)}
+                className="px-3 py-1 rounded-full text-[11px] font-semibold bg-white/[0.07] hover:bg-white/[0.14] text-[#E5A962] transition cursor-pointer"
+              >
+                + Cargar PDF
+              </button>
               <Link
                 href="/perfil"
                 className="px-2.5 py-1 rounded-full text-[11px] text-[#857B70] hover:text-[#F4EFE6] transition"
@@ -673,13 +660,21 @@ export function LandingClient({
               </Link>
             </>
           ) : (
-            <Link
-              href="/login"
-              className="px-3 py-1 rounded-full text-[11px] font-medium text-[#F4EFE6] hover:bg-white/[0.08] transition flex items-center gap-1.5"
-            >
-              <span className="w-2 h-2 rounded-full bg-[#D86928]" />
-              <span>Acceso</span>
-            </Link>
+            <>
+              <Link
+                href="/login"
+                className="px-3 py-1 rounded-full text-[11px] font-medium text-[#F4EFE6] hover:bg-white/[0.08] transition flex items-center gap-1.5"
+              >
+                <span className="w-2 h-2 rounded-full bg-[#D86928]" />
+                <span>Ingresar</span>
+              </Link>
+              <Link
+                href="/login?modo=register"
+                className="px-3 py-1 rounded-full text-[11px] font-semibold bg-white/[0.07] hover:bg-white/[0.14] text-[#E5A962] transition"
+              >
+                Crear cuenta
+              </Link>
+            </>
           )}
         </div>
       </header>
@@ -760,7 +755,7 @@ export function LandingClient({
               >
                 {ambienceOn ? 'Sala: ON' : 'Sala'}
               </button>
-              {isAdmin && (
+              {isLoggedIn && (
                 <button
                   type="button"
                   onClick={() => {
@@ -926,10 +921,10 @@ export function LandingClient({
             </div>
             <button
               type="button"
-              onClick={() => handleAdminAction('upload')}
+              onClick={() => handlePersonalAction('upload')}
               className="mt-5 inline-flex items-center gap-1.5 text-xs font-medium text-[#F4EFE6] border-b border-[#D86928] pb-0.5 hover:text-[#E5A962] transition cursor-pointer"
             >
-              Simular ingesta de un volumen de 285 MB ↗
+              Subir tu propio PDF ahora ↗
             </button>
           </div>
 
@@ -1037,30 +1032,28 @@ export function LandingClient({
               05 / 05 &nbsp;•&nbsp; EL SANTUARIO PRIVADO
             </p>
             <p className="text-[10px] tracking-[0.22em] text-[#D86928] font-semibold uppercase mt-2">
-              PERMISOS POR ROL EN UN GESTO
+              CUENTA PERSONAL PRIVADA
             </p>
             <h2 className="spatial-headline font-editorial text-4xl sm:text-5xl font-medium text-[#F4EFE6] leading-[1.05] mt-2">
               Tu biblioteca privada, lista para habitarse
             </h2>
             <p className="text-sm text-[#B6ABA0] leading-relaxed mt-3 max-w-md">
-              Ingresá al espacio privado con credenciales verificadas por rol
-              (Administrador o Lector) para retomar tu lectura exacta y gestionar
-              el acervo.
+              Creá tu cuenta gratuita para tener tu propio acervo privado de PDFs,
+              disciplinas personalizadas, notas y retome exacto de lectura.
             </p>
             <div className="mt-6 flex flex-wrap items-center gap-2.5">
               <Link
-                href={initialUser ? '/biblioteca' : '/login'}
+                href={initialUser ? '/biblioteca' : '/login?modo=register'}
                 className="px-5 py-2.5 rounded-full bg-[#D86928] hover:bg-[#E57838] text-white text-xs font-semibold transition shadow-lg shadow-[#D86928]/25"
               >
-                {initialUser ? 'Entrar a Mi Biblioteca' : 'Iniciar Sesión'}
+                {initialUser ? 'Entrar a Mi Biblioteca' : 'Crear mi cuenta gratis'}
               </Link>
-              <button
-                type="button"
-                onClick={() => scrollToSection('acervo')}
-                className="px-5 py-2.5 rounded-full bg-[#F4EFE6] hover:bg-white text-[#100D0A] text-xs font-semibold transition cursor-pointer"
+              <Link
+                href="/login"
+                className="px-5 py-2.5 rounded-full bg-[#F4EFE6] hover:bg-white text-[#100D0A] text-xs font-semibold transition"
               >
-                Explorar Acervo ↓
-              </button>
+                Iniciar Sesión
+              </Link>
             </div>
           </div>
         </div>
@@ -1199,7 +1192,7 @@ export function LandingClient({
                 <option value="pages">Mayor extensión</option>
               </select>
 
-              {isAdmin && (
+              {isLoggedIn && (
                 <button
                   type="button"
                   onClick={() => setUploadOpen(true)}
@@ -1229,7 +1222,7 @@ export function LandingClient({
                 </button>
               );
             })}
-            {isAdmin && (
+            {isLoggedIn && (
               <button
                 type="button"
                 onClick={() => setCategoryOpen(true)}
@@ -1683,10 +1676,10 @@ export function LandingClient({
                 </p>
                 <button
                   type="button"
-                  onClick={() => handleAdminAction('upload')}
+                  onClick={() => handlePersonalAction('upload')}
                   className="mt-4 text-xs font-semibold text-[#E5A962] hover:underline cursor-pointer"
                 >
-                  Probar simulador de 285 MB ↗
+                  Subir tu primer PDF ↗
                 </button>
               </div>
             </div>
@@ -1735,14 +1728,14 @@ export function LandingClient({
               </div>
               <div className="p-6">
                 <p className="text-[10px] uppercase tracking-[0.22em] text-[#D86928] font-semibold">
-                  03 · ROLES Y GOBIERNO
+                  03 · TU ESPACIO PRIVADO
                 </p>
                 <h3 className="font-editorial text-3xl text-[#F4EFE6] mt-1">
-                  Administrador y Lector
+                  Tu propia biblioteca
                 </h3>
                 <p className="text-xs text-[#B6ABA0] leading-relaxed mt-2">
-                  Panel interno con métricas de almacenamiento, control de
-                  disciplinas, notas exportables y retome exacto de renglón.
+                  Cada cuenta dispone de su acervo privado, disciplinas propias,
+                  notas exportables e índice lateral en cada volumen.
                 </p>
                 <Link
                   href="/biblioteca"
@@ -1784,10 +1777,10 @@ export function LandingClient({
               </Link>
               <button
                 type="button"
-                onClick={() => handleAdminAction('upload')}
+                onClick={() => handlePersonalAction('upload')}
                 className="px-5 py-2.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-[#F4EFE6] text-xs font-medium transition cursor-pointer"
               >
-                + Cargar PDF Pesado
+                + Cargar PDF
               </button>
             </div>
           </div>
@@ -1850,7 +1843,7 @@ export function LandingClient({
             </button>
             <button
               type="button"
-              onClick={() => handleAdminAction('upload')}
+              onClick={() => handlePersonalAction('upload')}
               className="hover:text-[#F4EFE6] cursor-pointer"
             >
               Subir PDF

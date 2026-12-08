@@ -8,7 +8,7 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const user = await getCurrentUser();
     const incluirInactivos =
-      searchParams.get('incluirInactivos') === 'true' && user?.rol === 'admin';
+      searchParams.get('incluirInactivos') === 'true' && !!user;
     const ordenRaw = searchParams.get('orden');
     const orden =
       ordenRaw === 'reads' ||
@@ -19,6 +19,7 @@ export async function GET(req: Request) {
         : 'recent';
 
     const res = await listarLibros({
+      usuarioId: user ? user.id : undefined,
       q: searchParams.get('q') ?? undefined,
       disciplina: searchParams.get('disciplina') ?? undefined,
       disciplinaId: searchParams.get('disciplinaId')

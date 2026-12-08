@@ -27,7 +27,7 @@ export async function listarNotasDeLibro(
   actor: AuthUser,
   libroId: number
 ): Promise<NotaRenglonDTO[]> {
-  await obtenerLibroPorId(libroId);
+  await obtenerLibroPorId(libroId, { usuarioId: actor.id });
 
   const notes = await db
     .select()
@@ -87,7 +87,13 @@ export async function crearNotaEnLibro(
   const [book] = await db
     .select({ id: libros.id })
     .from(libros)
-    .where(and(eq(libros.id, libroId), eq(libros.activo, true)))
+    .where(
+      and(
+        eq(libros.id, libroId),
+        eq(libros.activo, true),
+        eq(libros.creadoPorId, actor.id)
+      )
+    )
     .limit(1);
 
   if (!book) {
@@ -256,7 +262,7 @@ export async function exportarNotasMarkdown(
   actor: AuthUser,
   libroId: number
 ): Promise<{ filename: string; markdown: string }> {
-  const libro = await obtenerLibroPorId(libroId);
+  const libro = await obtenerLibroPorId(libroId, { usuarioId: actor.id });
   const notas = await listarNotasDeLibro(actor, libroId);
 
   const lines: string[] = [

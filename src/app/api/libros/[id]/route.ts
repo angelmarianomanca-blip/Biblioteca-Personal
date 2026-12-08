@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { apiHandler, parseIntParam, parseJsonBody } from '@/lib/api-handler';
-import { requireAuth } from '@/lib/auth';
+import { getCurrentUser, requireAuth } from '@/lib/auth';
 import { actualizarLibro, obtenerLibroPorId } from '@/services/libros.service';
 
 export async function GET(
@@ -10,7 +10,10 @@ export async function GET(
   return apiHandler(async () => {
     const { id } = await context.params;
     const libroId = parseIntParam(id, 'id');
-    const libro = await obtenerLibroPorId(libroId);
+    const user = await getCurrentUser();
+    const libro = await obtenerLibroPorId(libroId, {
+      usuarioId: user ? user.id : undefined,
+    });
     return NextResponse.json({ libro }, { status: 200 });
   });
 }

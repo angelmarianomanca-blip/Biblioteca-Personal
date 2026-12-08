@@ -35,13 +35,14 @@ export default async function CatalogoPage({
 
   const [booksRes, disciplinas] = await Promise.all([
     listarLibros({
+      usuarioId: user.id,
       q: q || undefined,
       disciplina: disciplina || undefined,
       orden,
       page,
       pageSize: 12,
     }),
-    listarDisciplinas({ soloActivas: false }),
+    listarDisciplinas({ usuarioId: user.id, soloActivas: false }),
   ]);
 
   return (
@@ -51,7 +52,7 @@ export default async function CatalogoPage({
       page={booksRes.page}
       pageSize={booksRes.pageSize}
       disciplinas={disciplinas}
-      isAdmin={user.rol === 'admin'}
+      isAdmin={true}
       initialQ={q}
       initialDisciplina={disciplina}
       initialOrden={orden}

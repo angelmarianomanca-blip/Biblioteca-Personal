@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { client } from './index';
+import { ensureAppSchema } from './ensure-schema';
 
 const MIGRATION_STATEMENTS: string[] = [
   `PRAGMA foreign_keys = ON;`,
@@ -13,10 +14,20 @@ const MIGRATION_STATEMENTS: string[] = [
     ultimo_acceso_en TEXT,
     creado_en TEXT NOT NULL
   );`,
+  `CREATE TABLE IF NOT EXISTS tokens_recuperacion (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+    codigo TEXT NOT NULL,
+    expira_en TEXT NOT NULL,
+    usado INTEGER NOT NULL DEFAULT 0,
+    creado_en TEXT NOT NULL
+  );`,
+  `CREATE INDEX IF NOT EXISTS idx_tokens_rec_usuario ON tokens_recuperacion(usuario_id);`,
   `CREATE TABLE IF NOT EXISTS disciplinas (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    nombre TEXT NOT NULL UNIQUE,
-    slug TEXT NOT NULL UNIQUE,
+    usuario_id INTEGER REFERENCES usuarios(id) ON DELETE CASCADE,
+    nombre TEXT NOT NULL,
+    slug TEXT NOT NULL,
     activa INTEGER NOT NULL DEFAULT 1,
     creado_en TEXT NOT NULL
   );`,
@@ -41,6 +52,7 @@ const MIGRATION_STATEMENTS: string[] = [
   );`,
   `CREATE INDEX IF NOT EXISTS idx_libros_disciplina ON libros(disciplina_id);`,
   `CREATE INDEX IF NOT EXISTS idx_libros_activo ON libros(activo);`,
+  `CREATE INDEX IF NOT EXISTS idx_libros_usuario ON libros(creado_por_id);`,
   `CREATE TABLE IF NOT EXISTS capitulos_renglones (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     libro_id INTEGER NOT NULL REFERENCES libros(id) ON DELETE CASCADE,
@@ -103,35 +115,17 @@ const MIGRATION_STATEMENTS: string[] = [
 ];
 
 async function runMigrate() {
-  console.log('[Biblioteca Personal] Ejecutando migraciones de base de datos...');
+  console.log('[Biblioteca] Ejecutando migraciones de base de datos...');
   for (const stmt of MIGRATION_STATEMENTS) {
     await client.execute(stmt);
   }
-
-  // Migración incremental: columnas de la plantilla editorial en bases existentes
-  const info = await client.execute('PRAGMA table_info(capitulos_renglones)');
-  const cols = new Set(info.rows.map((r) => String(r.name)));
-  if (!cols.has('tipo')) {
-    await client.execute(
-      "ALTER TABLE capitulos_renglones ADD COLUMN tipo TEXT NOT NULL DEFAULT 'parrafo'"
-    );
-  }
-  if (!cols.has('bloque')) {
-    await client.execute(
-      'ALTER TABLE capitulos_renglones ADD COLUMN bloque INTEGER NOT NULL DEFAULT 0'
-    );
-    // Cada renglón previo queda como bloque independiente
-    await client.execute('UPDATE capitulos_renglones SET bloque = renglon_index');
-  }
-  if (!cols.has('etiqueta')) {
-    await client.execute('ALTER TABLE capitulos_renglones ADD COLUMN etiqueta TEXT');
-  }
-  console.log('[Biblioteca Personal] Migraciones aplicadas correctamente.');
+  await ensureAppSchema();
+  console.log('[Biblioteca] Migraciones aplicadas correctamente.');
 }
 
 runMigrate()
   .then(() => process.exit(0))
   .catch((err) => {
-    console.error('[Biblioteca Personal] Error en migración:', err);
+    console.error('[Biblioteca] Error en migración:', err);
     process.exit(1);
   });

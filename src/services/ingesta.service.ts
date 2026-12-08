@@ -12,15 +12,11 @@ import {
   libros,
   sesionesSubidaPdf,
   type PielLiteraria,
-  type TipoBloque,
 } from '@/db';
-import { requireAdmin, type AuthUser } from '@/lib/auth';
+import { ensureAppSchema } from '@/db/ensure-schema';
+import type { AuthUser } from '@/lib/auth';
 import { ApiError, zodToApiError } from '@/lib/errors';
-import {
-  finalizarIngestaSchema,
-  iniciarIngestaSchema,
-  simularIngestaSchema,
-} from '@/lib/schemas';
+import { finalizarIngestaSchema, iniciarIngestaSchema } from '@/lib/schemas';
 import { formatDurationFromLines, normalizeText, nowIso } from '@/lib/format';
 import {
   extractPdfToEditorialContent,
@@ -66,54 +62,14 @@ function getStorageRoot(): string {
   return path.resolve(process.cwd(), dir);
 }
 
-let ingestionTablesEnsured = false;
-
 /**
- * Garantiza que la tabla compartida de bloques (bloques_subida_pdf) y las columnas
- * de la Plantilla Editorial existan tanto en SQLite local como en Turso/Vercel
- * sin depender de filesystem efímero entre contenedores serverless.
- */
-async function ensureIngestionSchema(): Promise<void> {
-  if (ingestionTablesEnsured) return;
-  await client.execute(`
-    CREATE TABLE IF NOT EXISTS bloques_subida_pdf (
-      session_token TEXT NOT NULL,
-      indice INTEGER NOT NULL,
-      datos_base64 TEXT NOT NULL,
-      creado_en TEXT NOT NULL,
-      PRIMARY KEY (session_token, indice)
-    );
-  `);
-
-  const info = await client.execute('PRAGMA table_info(capitulos_renglones)');
-  const cols = new Set(info.rows.map((r) => String(r.name)));
-  if (!cols.has('tipo')) {
-    await client.execute(
-      "ALTER TABLE capitulos_renglones ADD COLUMN tipo TEXT NOT NULL DEFAULT 'parrafo'"
-    );
-  }
-  if (!cols.has('bloque')) {
-    await client.execute(
-      'ALTER TABLE capitulos_renglones ADD COLUMN bloque INTEGER NOT NULL DEFAULT 0'
-    );
-  }
-  if (!cols.has('etiqueta')) {
-    await client.execute(
-      'ALTER TABLE capitulos_renglones ADD COLUMN etiqueta TEXT'
-    );
-  }
-
-  ingestionTablesEnsured = true;
-}
-
-/**
- * RF-I1 / Regla 2 y 4: Iniciar sesión de subida fraccionada en 20 bloques (hasta 500 MB).
+ * Iniciar sesión de subida fraccionada en 20 bloques (hasta 500 MB) para cualquier usuario autenticado.
  */
 export async function iniciarIngestaPdf(
   actor: AuthUser,
   input: unknown
 ): Promise<{ token: string; totalBloques: number; expiraEn: string }> {
-  requireAdmin(actor);
+  await ensureAppSchema();
 
   const parsed = iniciarIngestaSchema.safeParse(input);
   if (!parsed.success) {
@@ -137,11 +93,9 @@ export async function iniciarIngestaPdf(
     );
   }
 
-  await ensureIngestionSchema();
-
   const token = crypto.randomUUID();
   const now = nowIso();
-  const expiraEn = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(); // 2h
+  const expiraEn = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
 
   await db.insert(sesionesSubidaPdf).values({
     token,
@@ -159,7 +113,7 @@ export async function iniciarIngestaPdf(
 }
 
 /**
- * RF-I1 / Regla 2 y 4: Recibir y persistir un bloque (idempotente para reintentos automáticos RI5).
+ * Recibir y persistir un bloque en DB compartida (SQLite / Turso).
  */
 export async function recibirBloquePdf(
   actor: AuthUser,
@@ -172,7 +126,7 @@ export async function recibirBloquePdf(
   totalBloques: number;
   porcentaje: number;
 }> {
-  requireAdmin(actor);
+  await ensureAppSchema();
 
   const [session] = await db
     .select()
@@ -184,7 +138,7 @@ export async function recibirBloquePdf(
     throw new ApiError(404, 'NO_ENCONTRADO', 'Sesión de ingesta no encontrada.');
   }
   if (session.usuarioId !== actor.id) {
-    throw new ApiError(403, 'SIN_PERMISO', 'Esta sesión de subida pertenece a otro administrador.');
+    throw new ApiError(403, 'SIN_PERMISO', 'Esta sesión de subida pertenece a otra cuenta.');
   }
   if (session.estado === 'publicado') {
     throw new ApiError(409, 'BLOQUES_INCOMPLETOS', 'Esta sesión de ingesta ya fue publicada.');
@@ -201,11 +155,6 @@ export async function recibirBloquePdf(
     throw new ApiError(422, 'ARCHIVO_NO_VALIDO', 'El bloque recibido está vacío.');
   }
 
-  await ensureIngestionSchema();
-
-  // Persistir el bloque directamente en DB compartida (SQLite / Turso):
-  // elimina por completo el problema de /tmp aislado entre instancias Serverless en Vercel
-  // y evita race conditions en subidas paralelas gracias a PRIMARY KEY (session_token, indice).
   const base64Data = chunkBuffer.toString('base64');
   const now = nowIso();
   await client.execute({
@@ -236,15 +185,15 @@ export async function recibirBloquePdf(
 }
 
 /**
- * RF-I2, RF-I3 / Regla 4 y 5: Verificar 20/20 bloques, ensamblar PDF, extraer texto/capítulos
- * y publicar libro + renglones + cerrar sesión en UNA ÚNICA TRANSACCIÓN ATÓMICA.
+ * Verificar 20/20 bloques, ensamblar PDF, aplicar Plantilla Editorial (+ IA opcional)
+ * y publicar libro en la biblioteca personal del usuario autenticado.
  */
 export async function finalizarIngestaPdf(
   actor: AuthUser,
   token: string,
   input: unknown
 ): Promise<LibroDTO> {
-  requireAdmin(actor);
+  await ensureAppSchema();
 
   const parsed = finalizarIngestaSchema.safeParse(input);
   if (!parsed.success) throw zodToApiError(parsed.error);
@@ -268,15 +217,12 @@ export async function finalizarIngestaPdf(
     .where(eq(disciplinas.id, parsed.data.disciplinaId))
     .limit(1);
 
-  if (!disc) {
-    throw new ApiError(422, 'VALIDACION', 'La disciplina seleccionada no existe.', [
+  if (!disc || disc.usuarioId !== actor.id) {
+    throw new ApiError(422, 'VALIDACION', 'La disciplina seleccionada no pertenece a tu biblioteca.', [
       { campo: 'disciplinaId', mensaje: 'Seleccioná una disciplina válida.' },
     ]);
   }
 
-  await ensureIngestionSchema();
-
-  // Regla 4: Leer y verificar todos los bloques 0..N-1 desde DB compartida (SQLite / Turso)
   const storedChunks = await db
     .select({
       indice: bloquesSubidaPdf.indice,
@@ -300,7 +246,6 @@ export async function finalizarIngestaPdf(
     }
   }
 
-  // Ensamblar binario desde los bloques almacenados
   const buffers: Buffer[] = [];
   for (let i = 0; i < session.totalBloques; i++) {
     buffers.push(Buffer.from(chunkMap.get(i)!, 'base64'));
@@ -308,7 +253,6 @@ export async function finalizarIngestaPdf(
 
   const assembled = Buffer.concat(buffers);
 
-  // Extraer capítulos, subtítulos y bloques semánticos mediante la Plantilla Editorial (+ IA opcional)
   let extracted;
   try {
     extracted = await extractPdfToEditorialContent(assembled, {
@@ -322,7 +266,6 @@ export async function finalizarIngestaPdf(
     throw err;
   }
 
-  // Persistir PDF ensamblado en disco local (en Vercel Serverless es opcional/best-effort)
   let finalFileName: string | null = null;
   if (process.env.VERCEL !== '1') {
     const storageRoot = getStorageRoot();
@@ -346,7 +289,6 @@ export async function finalizarIngestaPdf(
     normalizeText(parsed.data.subtitulo) ||
     `Edición digital maquetada desde PDF (${tamanoMb} MB · ${extracted.paginas} págs.)`;
 
-  // Regla 5: Publicación atómica en una única transacción
   const createdBookId = await db.transaction(async (tx) => {
     const [newBook] = await tx
       .insert(libros)
@@ -387,7 +329,6 @@ export async function finalizarIngestaPdf(
       });
     }
 
-    // Insertar en lotes para compatibilidad con límite de parámetros SQLite
     const BATCH_SIZE = 100;
     for (let i = 0; i < rowsToInsert.length; i += BATCH_SIZE) {
       await tx.insert(capitulosRenglones).values(rowsToInsert.slice(i, i + BATCH_SIZE));
@@ -401,178 +342,16 @@ export async function finalizarIngestaPdf(
     return newBook.id;
   });
 
-  // Limpiar bloques temporales de la base de datos tras publicar con éxito
   await db
     .delete(bloquesSubidaPdf)
     .where(eq(bloquesSubidaPdf.sessionToken, token))
     .catch(() => {});
 
-  return obtenerLibroPorId(createdBookId);
+  return obtenerLibroPorId(createdBookId, { usuarioId: actor.id });
 }
 
 /**
- * RF-I2 (Demo 285 MB): Publicación atómica de volumen ilustrado de demostración.
- */
-export async function simularIngestaDemo(
-  actor: AuthUser,
-  input: unknown
-): Promise<LibroDTO> {
-  requireAdmin(actor);
-
-  const parsed = simularIngestaSchema.safeParse(input);
-  if (!parsed.success) throw zodToApiError(parsed.error);
-
-  const [disc] = await db
-    .select()
-    .from(disciplinas)
-    .where(eq(disciplinas.id, parsed.data.disciplinaId))
-    .limit(1);
-
-  if (!disc) {
-    throw new ApiError(422, 'VALIDACION', 'La disciplina seleccionada no existe.', [
-      { campo: 'disciplinaId', mensaje: 'Seleccioná una disciplina válida.' },
-    ]);
-  }
-
-  const tituloClean = normalizeText(parsed.data.titulo);
-  const autorClean = normalizeText(parsed.data.autor);
-  const style = COVER_STYLES[parsed.data.pielPredeterminada];
-  const now = nowIso();
-
-  const sampleChapters: Array<{
-    capituloIndex: number;
-    capituloTitulo: string;
-    renglones: Array<{
-      texto: string;
-      tipo: TipoBloque;
-      bloque: number;
-      etiqueta: string | null;
-    }>;
-  }> = [
-    {
-      capituloIndex: 0,
-      capituloTitulo: 'CAPÍTULO I · EDICIÓN RECIÉN INCORPORADA',
-      renglones: [
-        {
-          texto: '1.1 Principios de lectura serena',
-          tipo: 'subtitulo',
-          bloque: 0,
-          etiqueta: null,
-        },
-        {
-          texto: `Esta edición de «${tituloClean}» ha sido procesada por fragmentos desde su archivo ilustrado de ${parsed.data.tamanoMb} MB y maquetada con la Plantilla Editorial Inteligente.`,
-          tipo: 'parrafo',
-          bloque: 1,
-          etiqueta: null,
-        },
-        {
-          texto:
-            'Cada sección diferencia automáticamente títulos, subtítulos, ejemplos, comentarios y prácticas para leer sin fatiga visual.',
-          tipo: 'parrafo',
-          bloque: 1,
-          etiqueta: null,
-        },
-        {
-          texto:
-            'Al abrir el índice lateral izquierdo podés saltar directamente a cualquier título o subtítulo de la obra.',
-          tipo: 'ejemplo',
-          bloque: 2,
-          etiqueta: 'Ejemplo práctico',
-        },
-        {
-          texto:
-            'Activá el botón «Índice» en la barra superior y probá saltar entre las subsecciones o cambiar entre las 4 pieles literarias.',
-          tipo: 'practica',
-          bloque: 3,
-          etiqueta: 'Práctica sugerida',
-        },
-      ],
-    },
-    {
-      capituloIndex: 1,
-      capituloTitulo: 'CAPÍTULO II · ARQUITECTURA DE LA LUZ',
-      renglones: [
-        {
-          texto: '2.1 Proporción áurea y descanso óptico',
-          tipo: 'subtitulo',
-          bloque: 0,
-          etiqueta: null,
-        },
-        {
-          texto:
-            'Cuando el sol oblicuo atraviesa las celosías de piedra caliza, la página en papel de algodón revela su grano tibio sin deslumbrar.',
-          tipo: 'parrafo',
-          bloque: 1,
-          etiqueta: null,
-        },
-        {
-          texto:
-            'La ingeniería invisible de Biblioteca respeta esa misma proporción áurea para que leer un tratado extenso sea siempre un refugio.',
-          tipo: 'comentario',
-          bloque: 2,
-          etiqueta: 'Comentario editorial',
-        },
-        {
-          texto:
-            'Podés descargar esta misma maquetación en PDF con portada e índice interactivo usando el botón «PDF» de la cabecera.',
-          tipo: 'nota',
-          bloque: 3,
-          etiqueta: 'Nota clave',
-        },
-      ],
-    },
-  ];
-
-  const createdBookId = await db.transaction(async (tx) => {
-    const [newBook] = await tx
-      .insert(libros)
-      .values({
-        titulo: tituloClean,
-        autor: autorClean,
-        subtitulo:
-          normalizeText(parsed.data.subtitulo) ||
-          `Edición digital recién maquetada a partir de volumen PDF de ${parsed.data.tamanoMb} MB`,
-        disciplinaId: parsed.data.disciplinaId,
-        paginas: 364,
-        tamanoMb: parsed.data.tamanoMb,
-        duracionTexto: '7h 50m',
-        lecturas: 0,
-        pielPredeterminada: parsed.data.pielPredeterminada,
-        escenaIndex: style.escena,
-        colorLomo: style.lomo,
-        colorAcento: style.acento,
-        archivoRuta: null,
-        activo: true,
-        creadoPorId: actor.id,
-        creadoEn: now,
-      })
-      .returning({ id: libros.id });
-
-    const rowsToInsert: Array<typeof capitulosRenglones.$inferInsert> = [];
-    for (const ch of sampleChapters) {
-      ch.renglones.forEach((line, idx) => {
-        rowsToInsert.push({
-          libroId: newBook.id,
-          capituloIndex: ch.capituloIndex,
-          capituloTitulo: ch.capituloTitulo,
-          renglonIndex: idx,
-          texto: line.texto,
-          tipo: line.tipo,
-          bloque: line.bloque,
-          etiqueta: line.etiqueta,
-          creadoEn: now,
-        });
-      });
-    }
-    await tx.insert(capitulosRenglones).values(rowsToInsert);
-    return newBook.id;
-  });
-
-  return obtenerLibroPorId(createdBookId);
-}
-
-/**
- * Helper exclusivo para el Seed y creación controlada con capítulos completos en transacción.
+ * Helper para el Seed y creación controlada con capítulos completos en transacción.
  */
 export async function crearLibroEditorialConCapitulos(
   actor: AuthUser,
@@ -592,7 +371,7 @@ export async function crearLibroEditorialConCapitulos(
     capitulos: Array<{ capituloTitulo: string; renglones: string[] }>;
   }
 ): Promise<LibroDTO> {
-  requireAdmin(actor);
+  await ensureAppSchema();
   const now = nowIso();
 
   const createdBookId = await db.transaction(async (tx) => {
@@ -642,12 +421,11 @@ export async function crearLibroEditorialConCapitulos(
     return newBook.id;
   });
 
-  return obtenerLibroPorId(createdBookId);
+  return obtenerLibroPorId(createdBookId, { usuarioId: actor.id });
 }
 
 /**
- * Re-aplica la Plantilla Editorial (+ IA opcional) sobre un libro ya existente
- * (lee el PDF binario guardado en disco si existe, o re-procesa los renglones guardados).
+ * Re-aplica la Plantilla Editorial (+ IA opcional) sobre un libro propio.
  */
 export async function remaquetarLibroConPlantilla(
   actor: AuthUser,
@@ -660,7 +438,7 @@ export async function remaquetarLibroConPlantilla(
   iaAplicada: boolean;
   iaProveedor: string | null;
 }> {
-  requireAdmin(actor);
+  await ensureAppSchema();
 
   const [book] = await db
     .select()
@@ -671,13 +449,20 @@ export async function remaquetarLibroConPlantilla(
   if (!book) {
     throw new ApiError(404, 'NO_ENCONTRADO', 'La obra solicitada no existe.');
   }
+  if (book.creadoPorId !== actor.id) {
+    throw new ApiError(
+      403,
+      'SIN_PERMISO',
+      'No tenés permiso para re-maquetar una obra de otra biblioteca.'
+    );
+  }
 
   let extractedCapitulos: ExtractedChapter[] | undefined;
   let totalRenglones = 0;
   let iaAplicada = false;
   let iaProveedor: string | null = null;
 
-  if (book.archivoRuta) {
+  if (book.archivoRuta && process.env.VERCEL !== '1') {
     const filePath = path.join(getStorageRoot(), path.basename(book.archivoRuta));
     const buf = await fs.readFile(filePath).catch(() => null);
     if (buf) {
@@ -692,7 +477,7 @@ export async function remaquetarLibroConPlantilla(
   }
 
   if (!extractedCapitulos) {
-    const current = await obtenerContenidoLibro(libroId);
+    const current = await obtenerContenidoLibro(libroId, { usuarioId: actor.id });
     const reconstructed = current.capitulos
       .map(
         (ch) =>

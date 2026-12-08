@@ -16,7 +16,10 @@ export default async function BibliotecaLayout({
     redirect('/login');
   }
 
-  const disciplinas = await listarDisciplinas({ soloActivas: false });
+  const disciplinas = await listarDisciplinas({
+    usuarioId: user.id,
+    soloActivas: false,
+  });
 
   return (
     <WorkspaceShell user={user} disciplinas={disciplinas}>

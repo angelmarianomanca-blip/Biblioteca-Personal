@@ -65,7 +65,13 @@ export async function listarProgresoUsuario(
     .from(progresoLectura)
     .innerJoin(libros, eq(progresoLectura.libroId, libros.id))
     .innerJoin(disciplinas, eq(libros.disciplinaId, disciplinas.id))
-    .where(and(eq(progresoLectura.usuarioId, actor.id), eq(libros.activo, true)))
+    .where(
+      and(
+        eq(progresoLectura.usuarioId, actor.id),
+        eq(libros.activo, true),
+        eq(libros.creadoPorId, actor.id)
+      )
+    )
     .orderBy(desc(progresoLectura.actualizadoEn));
 
   return rows.map((r) => ({
@@ -138,7 +144,13 @@ export async function guardarProgresoLibro(
   const [book] = await db
     .select({ id: libros.id, pielPredeterminada: libros.pielPredeterminada })
     .from(libros)
-    .where(and(eq(libros.id, libroId), eq(libros.activo, true)))
+    .where(
+      and(
+        eq(libros.id, libroId),
+        eq(libros.activo, true),
+        eq(libros.creadoPorId, actor.id)
+      )
+    )
     .limit(1);
 
   if (!book) {

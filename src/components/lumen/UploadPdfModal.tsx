@@ -30,10 +30,8 @@ const SKIN_OPTIONS: Array<{ id: PielLiteraria; name: string; desc: string }> = [
 ];
 
 /**
- * RF-I1, RF-I2, RF-I3 / Mitigación RI5:
  * Ingesta real en 20 bloques con reintento automático (hasta 3 intentos por bloque),
- * matriz visual de 20 celdas, previsualización del pliego en vivo y opción de
- * simulación de volumen ilustrado de 285 MB.
+ * Plantilla Editorial Inteligente (+ IA opcional) y previsualización en vivo.
  */
 export function UploadPdfModal({
   open,
@@ -44,13 +42,11 @@ export function UploadPdfModal({
   const router = useRouter();
   const { showToast } = useToast();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const simTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const activeDisciplinas = disciplinas.filter((d) => d.activa);
-  const [mode, setMode] = useState<'idle' | 'real' | 'sim'>('idle');
   const [uploadToken, setUploadToken] = useState<string | null>(null);
   const [fileLabel, setFileLabel] = useState(
-    'Arrastrá tu archivo PDF o simulá un volumen ilustrado de 285 MB'
+    'Arrastrá tu archivo PDF aquí o seleccionalo desde tu dispositivo'
   );
   const [chunksDone, setChunksDone] = useState<boolean[]>(() =>
     Array(TOTAL_CHUNKS).fill(false)
@@ -69,7 +65,7 @@ export function UploadPdfModal({
   const [autor, setAutor] = useState('');
   const [subtitulo, setSubtitulo] = useState('');
   const [disciplinaId, setDisciplinaId] = useState<number>(
-    activeDisciplinas[0]?.id ?? 1
+    activeDisciplinas[0]?.id ?? 0
   );
   const [piel, setPiel] = useState<PielLiteraria>('marfil');
   const [usarIA, setUsarIA] = useState<boolean>(true);
@@ -77,11 +73,9 @@ export function UploadPdfModal({
 
   useEffect(() => {
     if (open) {
-      if (simTimerRef.current) clearInterval(simTimerRef.current);
-      setMode('idle');
       setUploadToken(null);
       setFileLabel(
-        'Arrastrá tu archivo PDF o simulá un volumen ilustrado de 285 MB'
+        'Arrastrá tu archivo PDF aquí o seleccionalo desde tu dispositivo'
       );
       setChunksDone(Array(TOTAL_CHUNKS).fill(false));
       setChunksError(Array(TOTAL_CHUNKS).fill(false));
@@ -100,9 +94,6 @@ export function UploadPdfModal({
         setDisciplinaId(activeDisciplinas[0].id);
       }
     }
-    return () => {
-      if (simTimerRef.current) clearInterval(simTimerRef.current);
-    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -128,7 +119,6 @@ export function UploadPdfModal({
   }
 
   async function handleRealFile(file: File) {
-    if (simTimerRef.current) clearInterval(simTimerRef.current);
     setErrorMsg(null);
 
     if (!file.name.toLowerCase().endsWith('.pdf')) {
@@ -144,7 +134,6 @@ export function UploadPdfModal({
     const cleanName = file.name.replace(/\.pdf$/i, '').replace(/[-_]/g, ' ');
     setTitulo((prev) => prev || cleanName);
     setFileLabel(`${file.name} · ${sizeMb} MB`);
-    setMode('real');
     setShowChunkPanel(true);
     setChunksDone(Array(TOTAL_CHUNKS).fill(false));
     setChunksError(Array(TOTAL_CHUNKS).fill(false));
@@ -177,7 +166,6 @@ export function UploadPdfModal({
       const chunkSize = Math.ceil(file.size / totalBloques);
       let completed = 0;
 
-      // Concurrencia controlada de 4 bloques simultáneos
       const CONCURRENCY = 4;
       let cursor = 0;
       let anyFailed = false;
@@ -230,7 +218,7 @@ export function UploadPdfModal({
       setChunksReady(true);
       setIsUploading(false);
       setChunkStatus(
-        `✓ ${sizeMb} MB recibidos (${totalBloques}/${totalBloques} bloques) · Listo para extraer y publicar`
+        `✓ ${sizeMb} MB recibidos (${totalBloques}/${totalBloques} bloques) · Listo para maquetar y publicar`
       );
     } catch {
       setErrorMsg('Error de red durante la transmisión por bloques.');
@@ -238,56 +226,22 @@ export function UploadPdfModal({
     }
   }
 
-  function triggerSimulatedHeavyPdf() {
-    if (simTimerRef.current) clearInterval(simTimerRef.current);
-    setErrorMsg(null);
-    setMode('sim');
-    setUploadToken(null);
-    setFileLabel('Monografia_Luz_Mediterranea_Edicion_Arte.pdf · 285 MB');
-    if (!titulo.trim()) setTitulo('Poética de la Luz Mediterránea');
-    if (!autor.trim()) setAutor('Valeria Montalvo');
-    setShowChunkPanel(true);
-    setChunksDone(Array(TOTAL_CHUNKS).fill(false));
-    setChunksError(Array(TOTAL_CHUNKS).fill(false));
-    setChunkPct(0);
-    setChunksReady(false);
-    setIsUploading(true);
-
-    let step = 0;
-    simTimerRef.current = setInterval(() => {
-      if (step < TOTAL_CHUNKS) {
-        const current = step;
-        step++;
-        setChunksDone((prev) => {
-          const next = [...prev];
-          next[current] = true;
-          return next;
-        });
-        setChunkPct(Math.round((step / TOTAL_CHUNKS) * 100));
-        if (step < 14) {
-          setChunkStatus(`Transmitiendo bloque ${step}/20 (285 MB)...`);
-        } else if (step < 20) {
-          setChunkStatus('Tokenizando capítulos y renglones para foco óptico...');
-        } else {
-          setChunksReady(true);
-          setIsUploading(false);
-          setChunkStatus(
-            '✓ 285 MB verificados · 14 capítulos listos para lectura inmediata'
-          );
-          if (simTimerRef.current) clearInterval(simTimerRef.current);
-        }
-      }
-    }, 85);
-  }
-
   async function handlePublish() {
     setErrorMsg(null);
+    if (!uploadToken || !chunksReady) {
+      setErrorMsg('Seleccioná un archivo PDF y aguardá a que se completen los bloques.');
+      return;
+    }
     if (!titulo.trim()) {
-      setErrorMsg('Escribí un título o pulsá "Simular PDF de 285 MB".');
+      setErrorMsg('Escribí un título para la edición.');
       return;
     }
     if (!autor.trim()) {
       setErrorMsg('Indicá la autoría de la edición.');
+      return;
+    }
+    if (!disciplinaId) {
+      setErrorMsg('Creá o seleccioná una disciplina primero.');
       return;
     }
     if (isUploading) {
@@ -297,41 +251,23 @@ export function UploadPdfModal({
 
     setIsPublishing(true);
     try {
-      let res: Response;
-      if (mode === 'real' && uploadToken && chunksReady) {
-        setChunkStatus(
-          usarIA
-            ? 'Aplicando Plantilla Editorial + IA (títulos, subtítulos, ejemplos, prácticas)...'
-            : 'Aplicando Plantilla Editorial y generando índice de capítulos...'
-        );
-        res = await fetch(`/api/ingesta/${uploadToken}/finalizar`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            titulo: titulo.trim(),
-            autor: autor.trim(),
-            subtitulo: subtitulo.trim(),
-            disciplinaId: Number(disciplinaId),
-            pielPredeterminada: piel,
-            usarIA,
-          }),
-        });
-      } else {
-        res = await fetch('/api/ingesta/simular', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            titulo: titulo.trim(),
-            autor: autor.trim(),
-            subtitulo:
-              subtitulo.trim() ||
-              'Edición digital recién maquetada a partir de volumen PDF de 285 MB',
-            disciplinaId: Number(disciplinaId),
-            pielPredeterminada: piel,
-            tamanoMb: 285,
-          }),
-        });
-      }
+      setChunkStatus(
+        usarIA
+          ? 'Aplicando Plantilla Editorial + IA (títulos, subtítulos, ejemplos, prácticas)...'
+          : 'Aplicando Plantilla Editorial y generando índice de capítulos...'
+      );
+      const res = await fetch(`/api/ingesta/${uploadToken}/finalizar`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          titulo: titulo.trim(),
+          autor: autor.trim(),
+          subtitulo: subtitulo.trim(),
+          disciplinaId: Number(disciplinaId),
+          pielPredeterminada: piel,
+          usarIA,
+        }),
+      });
 
       const json = await res.json();
       if (!res.ok) {
@@ -363,7 +299,7 @@ export function UploadPdfModal({
               MÓDULO DE INGESTA FRACCIONADA
             </p>
             <DialogTitle className="font-editorial text-3xl text-[#F4EFE6]">
-              Cargar PDF Pesado y Maquetar
+              Cargar PDF y Maquetar
             </DialogTitle>
           </div>
         </div>
@@ -392,7 +328,7 @@ export function UploadPdfModal({
               />
               <p className="text-sm font-medium text-[#F4EFE6]">{fileLabel}</p>
               <p className="text-xs text-[#857B70] mt-1">
-                Transmisión paralela en 20 chunks con reintento automático (hasta 500 MB)
+                Transmisión paralela en 20 bloques con reintento automático (hasta 500 MB)
               </p>
 
               <div className="mt-4 flex flex-wrap justify-center gap-2">
@@ -400,17 +336,9 @@ export function UploadPdfModal({
                   type="button"
                   disabled={isUploading || isPublishing}
                   onClick={() => fileInputRef.current?.click()}
-                  className="px-4 py-2 rounded-full bg-white/[0.08] hover:bg-white/15 text-xs text-[#F4EFE6] cursor-pointer transition disabled:opacity-50"
+                  className="px-5 py-2 rounded-full bg-[#D86928] hover:bg-[#E57838] text-white text-xs font-semibold cursor-pointer transition disabled:opacity-50"
                 >
                   Seleccionar PDF local
-                </button>
-                <button
-                  type="button"
-                  disabled={isUploading || isPublishing}
-                  onClick={triggerSimulatedHeavyPdf}
-                  className="px-4 py-2 rounded-full bg-[#D86928] hover:bg-[#E57838] text-white text-xs font-semibold cursor-pointer transition disabled:opacity-50"
-                >
-                  Simular PDF de 285 MB
                 </button>
               </div>
 
@@ -522,7 +450,7 @@ export function UploadPdfModal({
             </div>
           </div>
 
-          {/* Derecha: Selección de piel + previsualización del pliego en tiempo real */}
+          {/* Derecha: Selección de piel + previsualización en vivo */}
           <div className="flex flex-col justify-between space-y-5">
             <div>
               <label className="block text-xs text-[#B6ABA0] mb-2">
@@ -563,13 +491,13 @@ export function UploadPdfModal({
                     CAPÍTULO I · EDICIÓN DIGITAL
                   </p>
                   <h4 className="font-editorial text-2xl font-semibold text-center mt-1">
-                    {titulo.trim() || 'Poética de la Luz Mediterránea'}
+                    {titulo.trim() || 'Título de tu obra'}
                   </h4>
                   <p
                     className="font-editorial italic text-xs text-center mb-3"
                     style={{ color: 'var(--paper-muted)' }}
                   >
-                    {autor.trim() || 'Valeria Montalvo'}
+                    {autor.trim() || 'Autoría'}
                   </p>
                   <p className="font-editorial text-sm leading-relaxed literary-dropcap">
                     El papel digital honra siglos de oficio impresor para que la lectura
@@ -607,7 +535,7 @@ export function UploadPdfModal({
               </button>
               <button
                 type="button"
-                disabled={isUploading || isPublishing}
+                disabled={isUploading || isPublishing || !chunksReady}
                 onClick={handlePublish}
                 className="px-6 py-2.5 rounded-full bg-[#D86928] hover:bg-[#E57838] disabled:opacity-50 text-white text-xs font-semibold transition shadow-lg shadow-[#D86928]/25 cursor-pointer"
               >

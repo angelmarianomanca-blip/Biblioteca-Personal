@@ -1,13 +1,10 @@
 import 'dotenv/config';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { db, libros, usuarios, type PielLiteraria } from './index';
+import { ensureAppSchema } from './ensure-schema';
 import type { AuthUser } from '@/lib/auth';
 import { nowIso } from '@/lib/format';
 import { hashPassword } from '@/services/auth.service';
-import {
-  actualizarUsuario,
-  crearUsuario,
-} from '@/services/usuarios.service';
 import {
   crearDisciplina,
   listarDisciplinas,
@@ -123,88 +120,9 @@ const SEED_BOOKS: SeedBookDef[] = [
       },
     ],
   },
-  {
-    titulo: 'Cartas desde el Jardín de Invierno',
-    autor: 'Julián Santoro',
-    disciplina: 'Literatura',
-    paginas: 276,
-    tamanoMb: 94,
-    duracionTexto: '5h 10m',
-    lecturas: 980,
-    pielPredeterminada: 'bosque',
-    escenaIndex: 3,
-    colorLomo: 'from-[#16221B] via-[#101813] to-[#090E0B]',
-    colorAcento: '#D6AE58',
-    subtitulo:
-      'Epistolario íntimo sobre la memoria, los viajes lentos y los libros subrayados',
-    capitulos: [
-      {
-        capituloTitulo: 'CARTA IV · SOBRE LA MEMORIA DE LOS LIBROS',
-        renglones: [
-          'Esta tarde la lluvia fina dibujó vetas translúcidas sobre los cristales del estudio mientras encendía la lámpara de bronce.',
-          'Entre las páginas de un viejo atlas apareció aquella nota escrita en Lisboa hace exactamente siete otoños.',
-          'Es admirable cómo los libros custodian no solo lo que sus autores pensaron, sino la temperatura exacta de la habitación donde los leímos.',
-          'A veces basta escuchar un solo renglón en voz alta para recobrar el rumor lejano de una cafetería o de un tren nocturno.',
-          'Por eso toda biblioteca bien cuidada es, en secreto, una arquitectura del tiempo.',
-        ],
-      },
-    ],
-  },
-  {
-    titulo: 'Ética de la Atención Plena',
-    autor: 'Sofía Alarcón',
-    disciplina: 'Filosofía',
-    paginas: 388,
-    tamanoMb: 142,
-    duracionTexto: '6h 50m',
-    lecturas: 1640,
-    pielPredeterminada: 'marfil',
-    escenaIndex: 4,
-    colorLomo: 'from-[#251E1A] via-[#181310] to-[#0E0B09]',
-    colorAcento: '#D86928',
-    subtitulo:
-      'Filosofía práctica contra la fragmentación visual y el ruido digital perpetuo',
-    capitulos: [
-      {
-        capituloTitulo: 'CAPÍTULO I · EL RECURSO MÁS ESCASO',
-        renglones: [
-          'Sostener la atención sin prisa es hoy la forma más lúcida y generosa de presencia que podemos ofrecer.',
-          'Frente a interfaces diseñadas para dispersar la mirada cada tres segundos, una página limpia es un acto de hospitalidad.',
-          'Cuando difuminamos suavemente la periferia e iluminamos una sola oración, el pensamiento recupera su cadencia honda.',
-          'Comprender de verdad exige silencio visual, materias nobles y el placer de avanzar sin tedio.',
-        ],
-      },
-    ],
-  },
-  {
-    titulo: 'Atlas de Bibliotecas Perdidas',
-    autor: 'H. R. Lindqvist',
-    disciplina: 'Historia',
-    paginas: 610,
-    tamanoMb: 312,
-    duracionTexto: '11h 40m',
-    lecturas: 870,
-    pielPredeterminada: 'sepia',
-    escenaIndex: 1,
-    colorLomo: 'from-[#292115] via-[#19140C] to-[#0D0A06]',
-    colorAcento: '#E5A962',
-    subtitulo:
-      'De los claustros mediterráneos a los archivos digitales de preservación continua',
-    capitulos: [
-      {
-        capituloTitulo: 'PRÓLOGO · BÓVEDAS DE LA PALABRA',
-        renglones: [
-          'Desde Alejandría hasta los gabinetes de lectura del Eixample, cada época imaginó un santuario distinto para resguardar su saber.',
-          'Los antiguos constructores sabían que la madera de nogal, la piedra porosa y la luz indirecta invitan al recogimiento inmediato.',
-          'Hoy unimos esa tradición material con motores capaces de procesar volúmenes colosales en fracciones de segundo.',
-          'La promesa permanece intacta: abrir un libro y sentir que el mundo exterior puede esperar.',
-        ],
-      },
-    ],
-  },
 ];
 
-async function ensureBootstrapAdmin(): Promise<AuthUser> {
+async function ensureStarterAccount(): Promise<AuthUser> {
   const email = 'laura@biblioteca.personal';
   const [existing] = await db
     .select()
@@ -250,77 +168,12 @@ async function ensureBootstrapAdmin(): Promise<AuthUser> {
   };
 }
 
-async function ensureUserViaService(
-  admin: AuthUser,
-  spec: {
-    email: string;
-    nombre: string;
-    password: string;
-    rol: 'admin' | 'lector';
-    activo: boolean;
-  }
-): Promise<AuthUser> {
-  const [existing] = await db
-    .select()
-    .from(usuarios)
-    .where(sql`lower(${usuarios.email}) = ${spec.email.toLowerCase()}`)
-    .limit(1);
-
-  if (existing) {
-    return {
-      id: existing.id,
-      email: existing.email,
-      nombre: existing.nombre,
-      rol: existing.rol,
-      activo: existing.activo,
-      ultimoAccesoEn: existing.ultimoAccesoEn,
-      creadoEn: existing.creadoEn,
-    };
-  }
-
-  const { usuario } = await crearUsuario(admin, {
-    nombre: spec.nombre,
-    email: spec.email,
-    rol: spec.rol,
-    passwordTemporal: spec.password,
-  });
-
-  if (!spec.activo) {
-    const updated = await actualizarUsuario(admin, usuario.id, { activo: false });
-    return updated;
-  }
-
-  return usuario;
-}
-
 async function runSeed() {
-  console.log('[Biblioteca Personal] Iniciando seed idempotente mediante servicios...');
+  console.log('[Biblioteca] Iniciando seed idempotente...');
+  await ensureAppSchema();
 
-  // 1. Administrador inicial + 3 usuarios del mockup
-  const laura = await ensureBootstrapAdmin();
-  const pablo = await ensureUserViaService(laura, {
-    email: 'pablo@biblioteca.personal',
-    nombre: 'Pablo Ruiz',
-    password: 'BibliotecaLector2026!',
-    rol: 'lector',
-    activo: true,
-  });
-  await ensureUserViaService(laura, {
-    email: 'sofia@biblioteca.personal',
-    nombre: 'Sofía Alarcón',
-    password: 'BibliotecaLector2026!',
-    rol: 'lector',
-    activo: true,
-  });
-  await ensureUserViaService(laura, {
-    email: 'martin@biblioteca.personal',
-    nombre: 'Martín Herrera',
-    password: 'BibliotecaLector2026!',
-    rol: 'lector',
-    activo: false,
-  });
+  const owner = await ensureStarterAccount();
 
-  // 2. Disciplinas (6)
   const discNames = [
     'Arquitectura',
     'Inteligencia Artificial',
@@ -329,25 +182,24 @@ async function runSeed() {
     'Filosofía',
     'Historia',
   ];
-  const existingDiscs = await listarDisciplinas();
+  const existingDiscs = await listarDisciplinas({ usuarioId: owner.id });
   const discMap = new Map<string, number>();
   for (const d of existingDiscs) {
     discMap.set(d.nombre.toLowerCase(), d.id);
   }
   for (const name of discNames) {
     if (!discMap.has(name.toLowerCase())) {
-      const created = await crearDisciplina(laura, { nombre: name });
+      const created = await crearDisciplina(owner, { nombre: name });
       discMap.set(created.nombre.toLowerCase(), created.id);
     }
   }
 
-  // 3. Obras editoriales (6 fieles a ./mockup/app.js)
   let firstBookId: number | null = null;
   for (const b of SEED_BOOKS) {
     const [existingBook] = await db
       .select({ id: libros.id })
       .from(libros)
-      .where(eq(libros.titulo, b.titulo))
+      .where(and(eq(libros.titulo, b.titulo), eq(libros.creadoPorId, owner.id)))
       .limit(1);
 
     if (existingBook) {
@@ -356,7 +208,7 @@ async function runSeed() {
     }
 
     const disciplinaId = discMap.get(b.disciplina.toLowerCase())!;
-    const created = await crearLibroEditorialConCapitulos(laura, {
+    const created = await crearLibroEditorialConCapitulos(owner, {
       titulo: b.titulo,
       autor: b.autor,
       subtitulo: b.subtitulo,
@@ -374,49 +226,28 @@ async function runSeed() {
     if (b.titulo === 'La Geometría del Silencio') firstBookId = created.id;
   }
 
-  // 4. Progreso inicial (renglón 3 -> index 2) y 2 Notas CR-01 de ejemplo
   if (firstBookId) {
-    await guardarProgresoLibro(laura, firstBookId, {
+    await guardarProgresoLibro(owner, firstBookId, {
       capituloIndex: 0,
       renglonIndex: 2,
       pielPreferida: 'marfil',
       tamanoFuente: 23,
     });
-    await guardarProgresoLibro(pablo, firstBookId, {
-      capituloIndex: 0,
-      renglonIndex: 2,
-      pielPreferida: 'sepia',
-      tamanoFuente: 23,
-    });
-
-    await crearNotaEnLibro(laura, firstBookId, {
+    await crearNotaEnLibro(owner, firstBookId, {
       capituloIndex: 0,
       renglonIndex: 2,
       contenido:
-        'Idea central para el diseño de la sala principal: la luz cálida sobre yeso convierte el espacio en refugio lector.',
-      esMarcador: true,
-    });
-    await crearNotaEnLibro(laura, firstBookId, {
-      capituloIndex: 0,
-      renglonIndex: 5,
-      contenido:
-        'Cita impecable sobre la analogía entre la página editorial y una cámara acústica.',
-      esMarcador: true,
-    });
-    await crearNotaEnLibro(pablo, firstBookId, {
-      capituloIndex: 0,
-      renglonIndex: 3,
-      contenido: 'Subrayado personal: el vacío bien proporcionado protege la claridad.',
+        'Idea central: la luz cálida sobre yeso convierte el espacio en refugio lector.',
       esMarcador: true,
     });
   }
 
-  console.log('[Biblioteca Personal] Seed completado exitosamente (4 usuarios, 6 disciplinas, 6 obras, progreso y notas CR-01).');
+  console.log('[Biblioteca] Seed completado exitosamente.');
 }
 
 runSeed()
   .then(() => process.exit(0))
   .catch((err) => {
-    console.error('[Biblioteca Personal] Error en seed:', err);
+    console.error('[Biblioteca] Error en seed:', err);
     process.exit(1);
   });

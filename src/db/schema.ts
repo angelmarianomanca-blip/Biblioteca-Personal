@@ -38,13 +38,38 @@ export const usuarios = sqliteTable('usuarios', {
   creadoEn: text('creado_en').notNull(),
 });
 
-export const disciplinas = sqliteTable('disciplinas', {
-  id: integer('id').primaryKey({ autoIncrement: true }),
-  nombre: text('nombre').notNull().unique(),
-  slug: text('slug').notNull().unique(),
-  activa: integer('activa', { mode: 'boolean' }).notNull().default(true),
-  creadoEn: text('creado_en').notNull(),
-});
+export const tokensRecuperacion = sqliteTable(
+  'tokens_recuperacion',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    usuarioId: integer('usuario_id')
+      .notNull()
+      .references(() => usuarios.id, { onDelete: 'cascade' }),
+    codigo: text('codigo').notNull(),
+    expiraEn: text('expira_en').notNull(),
+    usado: integer('usado', { mode: 'boolean' }).notNull().default(false),
+    creadoEn: text('creado_en').notNull(),
+  },
+  (table) => [index('idx_tokens_rec_usuario').on(table.usuarioId)]
+);
+
+export const disciplinas = sqliteTable(
+  'disciplinas',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    usuarioId: integer('usuario_id').references(() => usuarios.id, {
+      onDelete: 'cascade',
+    }),
+    nombre: text('nombre').notNull(),
+    slug: text('slug').notNull(),
+    activa: integer('activa', { mode: 'boolean' }).notNull().default(true),
+    creadoEn: text('creado_en').notNull(),
+  },
+  (table) => [
+    uniqueIndex('uq_disciplina_usuario_slug').on(table.usuarioId, table.slug),
+    index('idx_disciplinas_usuario').on(table.usuarioId),
+  ]
+);
 
 export const libros = sqliteTable(
   'libros',
@@ -77,6 +102,7 @@ export const libros = sqliteTable(
   (table) => [
     index('idx_libros_disciplina').on(table.disciplinaId),
     index('idx_libros_activo').on(table.activo),
+    index('idx_libros_usuario').on(table.creadoPorId),
   ]
 );
 

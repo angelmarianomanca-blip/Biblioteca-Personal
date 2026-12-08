@@ -24,12 +24,10 @@ import {
 
 interface DisciplinasClientProps {
   initialDisciplinas: DisciplinaDTO[];
-  isAdmin: boolean;
 }
 
 export function DisciplinasClient({
   initialDisciplinas,
-  isAdmin,
 }: DisciplinasClientProps) {
   const router = useRouter();
   const { showToast } = useToast();
@@ -43,6 +41,7 @@ export function DisciplinasClient({
   const [savingRename, setSavingRename] = useState(false);
 
   const [toggleTarget, setToggleTarget] = useState<DisciplinaDTO | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DisciplinaDTO | null>(null);
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -126,6 +125,25 @@ export function DisciplinasClient({
     setToggleTarget(null);
   }
 
+  async function handleConfirmDelete() {
+    if (!deleteTarget) return;
+    const res = await fetch(`/api/disciplinas/${deleteTarget.id}`, {
+      method: 'DELETE',
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showToast(
+        json.error?.message || 'No se pudo eliminar la disciplina.',
+        'warn'
+      );
+    } else {
+      setItems((prev) => prev.filter((d) => d.id !== deleteTarget.id));
+      showToast(`Disciplina «${deleteTarget.nombre}» eliminada.`, 'accent');
+      router.refresh();
+    }
+    setDeleteTarget(null);
+  }
+
   return (
     <section className="space-y-6">
       <div>
@@ -133,65 +151,76 @@ export function DisciplinasClient({
           TAXONOMÍA EDITORIAL
         </p>
         <h1 className="font-editorial text-4xl sm:text-5xl font-medium mt-1">
-          Disciplinas del Acervo
+          Mis Disciplinas
         </h1>
       </div>
 
-      {isAdmin && (
-        <form
-          onSubmit={handleCreate}
-          className="rounded-2xl bg-[#16120E] border border-white/10 p-4 flex flex-col sm:flex-row gap-3"
+      <form
+        onSubmit={handleCreate}
+        className="rounded-2xl bg-[#16120E] border border-white/10 p-4 flex flex-col sm:flex-row gap-3"
+      >
+        <input
+          type="text"
+          value={newName}
+          onChange={(e) => setNewName(e.target.value)}
+          placeholder="Nueva disciplina (ej. Estética Sonora, Devocionales...)"
+          className="flex-1 px-4 py-2.5 rounded-xl bg-[#100D0A] border border-white/10 text-sm text-[#F4EFE6] placeholder-[#857B70] focus:outline-none focus:border-[#D86928]"
+        />
+        <button
+          type="submit"
+          disabled={creating}
+          className="px-5 py-2.5 rounded-full bg-[#D86928] hover:bg-[#E57838] disabled:opacity-50 text-white text-xs font-semibold cursor-pointer transition"
         >
-          <input
-            type="text"
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            placeholder="Nueva disciplina (ej. Estética Sonora)"
-            className="flex-1 px-4 py-2.5 rounded-xl bg-[#100D0A] border border-white/10 text-sm text-[#F4EFE6] placeholder-[#857B70] focus:outline-none focus:border-[#D86928]"
-          />
-          <button
-            type="submit"
-            disabled={creating}
-            className="px-5 py-2.5 rounded-full bg-[#D86928] hover:bg-[#E57838] disabled:opacity-50 text-white text-xs font-semibold cursor-pointer transition"
-          >
-            {creating ? 'Creando...' : '+ Añadir disciplina'}
-          </button>
-        </form>
-      )}
+          {creating ? 'Creando...' : '+ Añadir disciplina'}
+        </button>
+      </form>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {items.map((d) => (
-          <div
-            key={d.id}
-            className="rounded-2xl bg-[#16120E] border border-white/[0.08] p-5 flex items-center justify-between gap-4"
-          >
-            <div className="min-w-0">
-              <h3 className="font-editorial text-2xl text-[#F4EFE6] truncate">
-                {d.nombre}
-              </h3>
-              <p className="text-xs text-[#857B70] mt-0.5">
-                {d.cantidadLibros}{' '}
-                {d.cantidadLibros === 1 ? 'volumen' : 'volúmenes'} ·{' '}
-                {d.activa ? 'Activa' : 'Oculta'}
-              </p>
-            </div>
+      {items.length === 0 ? (
+        <div className="rounded-3xl bg-[#16120E] border border-white/10 p-10 text-center text-xs text-[#857B70]">
+          Todavía no creaste disciplinas. Añadí la primera arriba para organizar tus
+          libros.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {items.map((d) => (
+            <div
+              key={d.id}
+              className="rounded-2xl bg-[#16120E] border border-white/[0.08] p-5 flex flex-col justify-between gap-4"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="font-editorial text-2xl text-[#F4EFE6] truncate">
+                    {d.nombre}
+                  </h3>
+                  <p className="text-xs text-[#857B70] mt-0.5">
+                    {d.cantidadLibros}{' '}
+                    {d.cantidadLibros === 1 ? 'volumen' : 'volúmenes'} ·{' '}
+                    {d.activa ? 'Activa' : 'Oculta'}
+                  </p>
+                </div>
+                <Link
+                  href={`/biblioteca/catalogo?disciplina=${d.slug}`}
+                  className="text-[11px] text-[#E5A962] hover:underline shrink-0 pt-1"
+                >
+                  Ver obras →
+                </Link>
+              </div>
 
-            {isAdmin ? (
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-white/[0.06]">
                 <button
                   type="button"
                   onClick={() => {
                     setRenameTarget(d);
                     setRenameVal(d.nombre);
                   }}
-                  className="px-3 py-1.5 rounded-full text-xs border border-white/10 text-[#B6ABA0] hover:text-white transition cursor-pointer"
+                  className="px-3 py-1 rounded-full text-xs border border-white/10 text-[#B6ABA0] hover:text-white transition cursor-pointer"
                 >
                   Editar
                 </button>
                 <button
                   type="button"
                   onClick={() => setToggleTarget(d)}
-                  className={`px-3.5 py-1.5 rounded-full text-xs border transition cursor-pointer ${
+                  className={`px-3 py-1 rounded-full text-xs border transition cursor-pointer ${
                     d.activa
                       ? 'border-white/15 text-[#B6ABA0] hover:text-white'
                       : 'border-[#D86928] text-[#D86928] bg-[#D86928]/10'
@@ -199,18 +228,18 @@ export function DisciplinasClient({
                 >
                   {d.activa ? 'Ocultar' : 'Activar'}
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setDeleteTarget(d)}
+                  className="ml-auto px-3 py-1 rounded-full text-xs border border-red-500/25 text-red-300/85 hover:bg-red-500/15 hover:text-red-200 transition cursor-pointer"
+                >
+                  Eliminar
+                </button>
               </div>
-            ) : (
-              <Link
-                href={`/biblioteca/catalogo?disciplina=${d.slug}`}
-                className="text-xs text-[#D86928] font-semibold shrink-0 hover:underline"
-              >
-                Ver obras →
-              </Link>
-            )}
-          </div>
-        ))}
-      </div>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Renombrar disciplina */}
       <Dialog
@@ -270,14 +299,43 @@ export function DisciplinasClient({
             </AlertDialogTitle>
             <AlertDialogDescription>
               {toggleTarget?.activa
-                ? 'Ocultar una disciplina la retira de los filtros públicos. Si tiene obras activas asignadas, el sistema protegerá la integridad y requerirá reasignarlas antes.'
-                : 'La disciplina volverá a estar disponible en el catálogo público y en la ingesta de PDFs.'}
+                ? 'Ocultar una disciplina la retira de los filtros activos. Si tiene obras activas asignadas, primero debés cambiarlas de disciplina.'
+                : 'La disciplina volverá a estar disponible en tu catálogo y en la carga de PDFs.'}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
             <AlertDialogAction onClick={() => void handleConfirmToggle()}>
               Confirmar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Confirmación AlertDialog eliminar definitivamente */}
+      <AlertDialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              ¿Eliminar «{deleteTarget?.nombre}»?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Esta acción eliminará la disciplina de forma permanente. Si todavía
+              tiene libros activos asignados, primero reasignálos a otra disciplina.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => void handleConfirmDelete()}
+              className="bg-[#B9382C] hover:bg-[#CF4436]"
+            >
+              Eliminar disciplina
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

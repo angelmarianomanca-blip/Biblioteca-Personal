@@ -11,9 +11,6 @@ export default async function LoginPage() {
     redirect('/biblioteca');
   }
 
-  const allowDemoLogin =
-    process.env.NEXT_PUBLIC_ALLOW_DEMO_LOGIN !== 'false';
-
   return (
     <Suspense
       fallback={
@@ -22,7 +19,7 @@ export default async function LoginPage() {
         </div>
       }
     >
-      <LoginClient allowDemoLogin={allowDemoLogin} />
+      <LoginClient />
     </Suspense>
   );
 }

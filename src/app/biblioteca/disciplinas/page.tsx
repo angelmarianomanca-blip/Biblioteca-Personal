@@ -10,10 +10,10 @@ export default async function DisciplinasPage() {
   const user = await getCurrentUser();
   if (!user) redirect('/login');
 
-  const isAdmin = user.rol === 'admin';
-  const disciplinas = await listarDisciplinas({ soloActivas: !isAdmin });
+  const disciplinas = await listarDisciplinas({
+    usuarioId: user.id,
+    soloActivas: false,
+  });
 
-  return (
-    <DisciplinasClient initialDisciplinas={disciplinas} isAdmin={isAdmin} />
-  );
+  return <DisciplinasClient initialDisciplinas={disciplinas} />;
 }

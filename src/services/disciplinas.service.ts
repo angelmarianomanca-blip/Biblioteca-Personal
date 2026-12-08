@@ -1,12 +1,14 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { db, disciplinas, libros } from '@/db';
-import { requireAdmin, type AuthUser } from '@/lib/auth';
+import { ensureAppSchema } from '@/db/ensure-schema';
+import type { AuthUser } from '@/lib/auth';
 import { ApiError, zodToApiError } from '@/lib/errors';
 import { createDisciplinaSchema, updateDisciplinaSchema } from '@/lib/schemas';
 import { normalizeText, nowIso, slugify } from '@/lib/format';
 
 export interface DisciplinaDTO {
   id: number;
+  usuarioId: number | null;
   nombre: string;
   slug: string;
   activa: boolean;
@@ -15,21 +17,49 @@ export interface DisciplinaDTO {
 }
 
 /**
- * RF-C4: Listado de disciplinas con conteo de volúmenes activos.
+ * Listado de disciplinas con conteo de volúmenes activos.
+ * Cuando se pasa usuarioId, devuelve exclusivamente las disciplinas de esa cuenta.
  */
 export async function listarDisciplinas(options?: {
+  usuarioId?: number;
   soloActivas?: boolean;
 }): Promise<DisciplinaDTO[]> {
-  const rows = await db
-    .select({
-      id: disciplinas.id,
-      nombre: disciplinas.nombre,
-      slug: disciplinas.slug,
-      activa: disciplinas.activa,
-      creadoEn: disciplinas.creadoEn,
-    })
-    .from(disciplinas)
-    .orderBy(asc(disciplinas.id));
+  await ensureAppSchema();
+
+  const whereClause =
+    options?.usuarioId !== undefined
+      ? eq(disciplinas.usuarioId, options.usuarioId)
+      : undefined;
+
+  const rows = whereClause
+    ? await db
+        .select({
+          id: disciplinas.id,
+          usuarioId: disciplinas.usuarioId,
+          nombre: disciplinas.nombre,
+          slug: disciplinas.slug,
+          activa: disciplinas.activa,
+          creadoEn: disciplinas.creadoEn,
+        })
+        .from(disciplinas)
+        .where(whereClause)
+        .orderBy(asc(disciplinas.id))
+    : await db
+        .select({
+          id: disciplinas.id,
+          usuarioId: disciplinas.usuarioId,
+          nombre: disciplinas.nombre,
+          slug: disciplinas.slug,
+          activa: disciplinas.activa,
+          creadoEn: disciplinas.creadoEn,
+        })
+        .from(disciplinas)
+        .orderBy(asc(disciplinas.id));
+
+  const bookCountCondition =
+    options?.usuarioId !== undefined
+      ? and(eq(libros.activo, true), eq(libros.creadoPorId, options.usuarioId))
+      : eq(libros.activo, true);
 
   const counts = await db
     .select({
@@ -37,7 +67,7 @@ export async function listarDisciplinas(options?: {
       total: sql<number>`count(*)`,
     })
     .from(libros)
-    .where(eq(libros.activo, true))
+    .where(bookCountCondition)
     .groupBy(libros.disciplinaId);
 
   const countMap = new Map<number, number>();
@@ -47,6 +77,7 @@ export async function listarDisciplinas(options?: {
 
   const mapped: DisciplinaDTO[] = rows.map((r) => ({
     id: r.id,
+    usuarioId: r.usuarioId,
     nombre: r.nombre,
     slug: r.slug,
     activa: r.activa,
@@ -58,14 +89,13 @@ export async function listarDisciplinas(options?: {
 }
 
 /**
- * RF-C4 / Regla 2 y 7: Alta de disciplina con unicidad normalizada.
+ * Alta de disciplina personal para la cuenta autenticada (unicidad por usuario).
  */
 export async function crearDisciplina(
   actor: AuthUser,
   input: unknown
 ): Promise<DisciplinaDTO> {
-  requireAdmin(actor);
-
+  await ensureAppSchema();
   const parsed = createDisciplinaSchema.safeParse(input);
   if (!parsed.success) throw zodToApiError(parsed.error);
 
@@ -76,7 +106,10 @@ export async function crearDisciplina(
     .select({ id: disciplinas.id })
     .from(disciplinas)
     .where(
-      sql`lower(${disciplinas.nombre}) = ${nombreClean.toLowerCase()} OR ${disciplinas.slug} = ${slug}`
+      and(
+        eq(disciplinas.usuarioId, actor.id),
+        sql`(lower(${disciplinas.nombre}) = ${nombreClean.toLowerCase()} OR ${disciplinas.slug} = ${slug})`
+      )
     )
     .limit(1);
 
@@ -84,13 +117,14 @@ export async function crearDisciplina(
     throw new ApiError(
       409,
       'DISCIPLINA_DUPLICADA',
-      `La disciplina «${nombreClean}» ya existe en el catálogo.`
+      `Ya tenés una disciplina llamada «${nombreClean}» en tu biblioteca.`
     );
   }
 
   const [created] = await db
     .insert(disciplinas)
     .values({
+      usuarioId: actor.id,
       nombre: nombreClean,
       slug,
       activa: true,
@@ -100,6 +134,7 @@ export async function crearDisciplina(
 
   return {
     id: created.id,
+    usuarioId: created.usuarioId,
     nombre: created.nombre,
     slug: created.slug,
     activa: created.activa,
@@ -109,16 +144,14 @@ export async function crearDisciplina(
 }
 
 /**
- * RF-C4 / Regla 2, 7 y 8: Renombrar o activar/ocultar disciplina.
- * Regla 8: Protege con 409 DISCIPLINA_EN_USO si se intenta desactivar teniendo libros activos.
+ * Renombrar o activar/ocultar una disciplina propia.
  */
 export async function actualizarDisciplina(
   actor: AuthUser,
   disciplinaId: number,
   input: unknown
 ): Promise<DisciplinaDTO> {
-  requireAdmin(actor);
-
+  await ensureAppSchema();
   const parsed = updateDisciplinaSchema.safeParse(input);
   if (!parsed.success) throw zodToApiError(parsed.error);
 
@@ -131,15 +164,27 @@ export async function actualizarDisciplina(
   if (!existing) {
     throw new ApiError(404, 'NO_ENCONTRADO', 'Disciplina no encontrada.');
   }
+  if (existing.usuarioId !== actor.id) {
+    throw new ApiError(
+      403,
+      'SIN_PERMISO',
+      'No tenés permiso para modificar una disciplina de otra cuenta.'
+    );
+  }
 
   const activeBooks = await db
     .select({ total: sql<number>`count(*)` })
     .from(libros)
-    .where(and(eq(libros.disciplinaId, disciplinaId), eq(libros.activo, true)));
+    .where(
+      and(
+        eq(libros.disciplinaId, disciplinaId),
+        eq(libros.activo, true),
+        eq(libros.creadoPorId, actor.id)
+      )
+    );
 
   const activeCount = Number(activeBooks[0]?.total ?? 0);
 
-  // Regla 8: Protección de disciplinas en uso
   if (parsed.data.activa === false && activeCount > 0) {
     throw new ApiError(
       409,
@@ -159,7 +204,10 @@ export async function actualizarDisciplina(
       .select({ id: disciplinas.id })
       .from(disciplinas)
       .where(
-        sql`(lower(${disciplinas.nombre}) = ${nombreClean.toLowerCase()} OR ${disciplinas.slug} = ${slug}) AND ${disciplinas.id} != ${disciplinaId}`
+        and(
+          eq(disciplinas.usuarioId, actor.id),
+          sql`(lower(${disciplinas.nombre}) = ${nombreClean.toLowerCase()} OR ${disciplinas.slug} = ${slug}) AND ${disciplinas.id} != ${disciplinaId}`
+        )
       )
       .limit(1);
 
@@ -167,7 +215,7 @@ export async function actualizarDisciplina(
       throw new ApiError(
         409,
         'DISCIPLINA_DUPLICADA',
-        `Ya existe otra disciplina llamada «${nombreClean}».`
+        `Ya tenés otra disciplina llamada «${nombreClean}».`
       );
     }
     updates.nombre = nombreClean;
@@ -186,10 +234,76 @@ export async function actualizarDisciplina(
 
   return {
     id: updated.id,
+    usuarioId: updated.usuarioId,
     nombre: updated.nombre,
     slug: updated.slug,
     activa: updated.activa,
     cantidadLibros: activeCount,
     creadoEn: updated.creadoEn,
   };
+}
+
+/**
+ * Eliminar definitivamente una disciplina propia (protegida si tiene obras activas).
+ */
+export async function eliminarDisciplina(
+  actor: AuthUser,
+  disciplinaId: number
+): Promise<{ ok: true }> {
+  await ensureAppSchema();
+
+  const [existing] = await db
+    .select()
+    .from(disciplinas)
+    .where(eq(disciplinas.id, disciplinaId))
+    .limit(1);
+
+  if (!existing) {
+    throw new ApiError(404, 'NO_ENCONTRADO', 'Disciplina no encontrada.');
+  }
+  if (existing.usuarioId !== actor.id) {
+    throw new ApiError(
+      403,
+      'SIN_PERMISO',
+      'No tenés permiso para eliminar una disciplina de otra cuenta.'
+    );
+  }
+
+  const activeBooks = await db
+    .select({ total: sql<number>`count(*)` })
+    .from(libros)
+    .where(
+      and(
+        eq(libros.disciplinaId, disciplinaId),
+        eq(libros.activo, true),
+        eq(libros.creadoPorId, actor.id)
+      )
+    );
+
+  const activeCount = Number(activeBooks[0]?.total ?? 0);
+  if (activeCount > 0) {
+    throw new ApiError(
+      409,
+      'DISCIPLINA_EN_USO',
+      `No se puede eliminar «${existing.nombre}» porque tiene ${activeCount} ${
+        activeCount === 1 ? 'libro activo' : 'libros activos'
+      }. Cambialos de disciplina o dalos de baja primero.`
+    );
+  }
+
+  await db.transaction(async (tx) => {
+    // Limpiar libros ya dados de baja lógica que referencien esta disciplina antes de borrarla
+    await tx
+      .delete(libros)
+      .where(
+        and(
+          eq(libros.disciplinaId, disciplinaId),
+          eq(libros.activo, false),
+          eq(libros.creadoPorId, actor.id)
+        )
+      );
+    await tx.delete(disciplinas).where(eq(disciplinas.id, disciplinaId));
+  });
+
+  return { ok: true };
 }

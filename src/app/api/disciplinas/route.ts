@@ -11,8 +11,11 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const user = await getCurrentUser();
     const todasParam = searchParams.get('todas') === 'true';
-    const soloActivas = !(todasParam && user?.rol === 'admin');
-    const data = await listarDisciplinas({ soloActivas });
+    const soloActivas = !(todasParam && !!user);
+    const data = await listarDisciplinas({
+      usuarioId: user ? user.id : undefined,
+      soloActivas,
+    });
     return NextResponse.json({ data }, { status: 200 });
   });
 }
