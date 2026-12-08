@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import fs from 'fs/promises';
+import os from 'os';
 import path from 'path';
 import { eq } from 'drizzle-orm';
 import {
@@ -56,6 +57,11 @@ const COVER_STYLES: Record<PielLiteraria, { lomo: string; acento: string; escena
 };
 
 function getStorageRoot(): string {
+  // En Vercel Serverless el filesystem del proyecto (/var/task) es solo lectura (EROFS);
+  // solo /tmp (os.tmpdir()) permite escritura temporal para ensamblar los 20 bloques.
+  if (process.env.VERCEL === '1') {
+    return path.join(os.tmpdir(), 'biblioteca-pdfs');
+  }
   const dir = process.env.STORAGE_DIR || './storage/pdfs';
   return path.resolve(process.cwd(), dir);
 }
