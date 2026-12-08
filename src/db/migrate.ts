@@ -68,6 +68,13 @@ const MIGRATION_STATEMENTS: string[] = [
     creado_en TEXT NOT NULL
   );`,
   `CREATE INDEX IF NOT EXISTS idx_sesiones_usuario ON sesiones_subida_pdf(usuario_id);`,
+  `CREATE TABLE IF NOT EXISTS bloques_subida_pdf (
+    session_token TEXT NOT NULL,
+    indice INTEGER NOT NULL,
+    datos_base64 TEXT NOT NULL,
+    creado_en TEXT NOT NULL,
+    PRIMARY KEY (session_token, indice)
+  );`,
   `CREATE TABLE IF NOT EXISTS progreso_lectura (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     usuario_id INTEGER NOT NULL REFERENCES usuarios(id),

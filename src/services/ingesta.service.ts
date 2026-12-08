@@ -2,9 +2,11 @@ import crypto from 'crypto';
 import fs from 'fs/promises';
 import os from 'os';
 import path from 'path';
-import { eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import {
+  bloquesSubidaPdf,
   capitulosRenglones,
+  client,
   db,
   disciplinas,
   libros,
@@ -57,8 +59,6 @@ const COVER_STYLES: Record<PielLiteraria, { lomo: string; acento: string; escena
 };
 
 function getStorageRoot(): string {
-  // En Vercel Serverless el filesystem del proyecto (/var/task) es solo lectura (EROFS);
-  // solo /tmp (os.tmpdir()) permite escritura temporal para ensamblar los 20 bloques.
   if (process.env.VERCEL === '1') {
     return path.join(os.tmpdir(), 'biblioteca-pdfs');
   }
@@ -66,10 +66,44 @@ function getStorageRoot(): string {
   return path.resolve(process.cwd(), dir);
 }
 
-function getChunksDir(token: string): string {
-  // Sanitizar token UUID para prevenir traversal
-  const safeToken = token.replace(/[^a-zA-Z0-9-]/g, '');
-  return path.join(getStorageRoot(), '_chunks', safeToken);
+let ingestionTablesEnsured = false;
+
+/**
+ * Garantiza que la tabla compartida de bloques (bloques_subida_pdf) y las columnas
+ * de la Plantilla Editorial existan tanto en SQLite local como en Turso/Vercel
+ * sin depender de filesystem efímero entre contenedores serverless.
+ */
+async function ensureIngestionSchema(): Promise<void> {
+  if (ingestionTablesEnsured) return;
+  await client.execute(`
+    CREATE TABLE IF NOT EXISTS bloques_subida_pdf (
+      session_token TEXT NOT NULL,
+      indice INTEGER NOT NULL,
+      datos_base64 TEXT NOT NULL,
+      creado_en TEXT NOT NULL,
+      PRIMARY KEY (session_token, indice)
+    );
+  `);
+
+  const info = await client.execute('PRAGMA table_info(capitulos_renglones)');
+  const cols = new Set(info.rows.map((r) => String(r.name)));
+  if (!cols.has('tipo')) {
+    await client.execute(
+      "ALTER TABLE capitulos_renglones ADD COLUMN tipo TEXT NOT NULL DEFAULT 'parrafo'"
+    );
+  }
+  if (!cols.has('bloque')) {
+    await client.execute(
+      'ALTER TABLE capitulos_renglones ADD COLUMN bloque INTEGER NOT NULL DEFAULT 0'
+    );
+  }
+  if (!cols.has('etiqueta')) {
+    await client.execute(
+      'ALTER TABLE capitulos_renglones ADD COLUMN etiqueta TEXT'
+    );
+  }
+
+  ingestionTablesEnsured = true;
 }
 
 /**
@@ -103,11 +137,11 @@ export async function iniciarIngestaPdf(
     );
   }
 
+  await ensureIngestionSchema();
+
   const token = crypto.randomUUID();
   const now = nowIso();
   const expiraEn = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(); // 2h
-
-  await fs.mkdir(getChunksDir(token), { recursive: true });
 
   await db.insert(sesionesSubidaPdf).values({
     token,
@@ -167,26 +201,26 @@ export async function recibirBloquePdf(
     throw new ApiError(422, 'ARCHIVO_NO_VALIDO', 'El bloque recibido está vacío.');
   }
 
-  const chunkDir = getChunksDir(token);
-  await fs.mkdir(chunkDir, { recursive: true });
-  const chunkPath = path.join(chunkDir, `chunk-${String(indice).padStart(4, '0')}.part`);
-  await fs.writeFile(chunkPath, chunkBuffer);
+  await ensureIngestionSchema();
 
-  // Leer los bloques presentes en disco evita race conditions (lost updates)
-  // cuando el cliente transmite múltiples bloques en paralelo (RF-I1 / RI5).
-  const files = await fs.readdir(chunkDir);
-  const recibidosSet = new Set<number>();
-  for (const f of files) {
-    const match = f.match(/^chunk-(\d{4})\.part$/);
-    if (match) {
-      const idx = Number(match[1]);
-      if (idx >= 0 && idx < session.totalBloques) {
-        recibidosSet.add(idx);
-      }
-    }
-  }
+  // Persistir el bloque directamente en DB compartida (SQLite / Turso):
+  // elimina por completo el problema de /tmp aislado entre instancias Serverless en Vercel
+  // y evita race conditions en subidas paralelas gracias a PRIMARY KEY (session_token, indice).
+  const base64Data = chunkBuffer.toString('base64');
+  const now = nowIso();
+  await client.execute({
+    sql: `INSERT OR REPLACE INTO bloques_subida_pdf (session_token, indice, datos_base64, creado_en)
+          VALUES (?, ?, ?, ?)`,
+    args: [token, indice, base64Data, now],
+  });
 
-  const sorted = Array.from(recibidosSet).sort((a, b) => a - b);
+  const countRows = await db
+    .select({ indice: bloquesSubidaPdf.indice })
+    .from(bloquesSubidaPdf)
+    .where(eq(bloquesSubidaPdf.sessionToken, token))
+    .orderBy(asc(bloquesSubidaPdf.indice));
+
+  const sorted = countRows.map((r) => r.indice);
   await db
     .update(sesionesSubidaPdf)
     .set({ bloquesRecibidosJson: JSON.stringify(sorted) })
@@ -240,38 +274,36 @@ export async function finalizarIngestaPdf(
     ]);
   }
 
-  // Regla 4: Verificar contra el almacenamiento real que estén recibidos TODOS los bloques 0..N-1
-  const chunkDir = getChunksDir(token);
-  const diskFiles = await fs.readdir(chunkDir).catch(() => [] as string[]);
-  const set = new Set<number>();
-  for (const f of diskFiles) {
-    const match = f.match(/^chunk-(\d{4})\.part$/);
-    if (match) set.add(Number(match[1]));
+  await ensureIngestionSchema();
+
+  // Regla 4: Leer y verificar todos los bloques 0..N-1 desde DB compartida (SQLite / Turso)
+  const storedChunks = await db
+    .select({
+      indice: bloquesSubidaPdf.indice,
+      datosBase64: bloquesSubidaPdf.datosBase64,
+    })
+    .from(bloquesSubidaPdf)
+    .where(eq(bloquesSubidaPdf.sessionToken, token))
+    .orderBy(asc(bloquesSubidaPdf.indice));
+
+  const chunkMap = new Map<number, string>();
+  for (const row of storedChunks) {
+    chunkMap.set(row.indice, row.datosBase64);
   }
   for (let i = 0; i < session.totalBloques; i++) {
-    if (!set.has(i)) {
+    if (!chunkMap.has(i)) {
       throw new ApiError(
         409,
         'BLOQUES_INCOMPLETOS',
-        `Faltan bloques por recibir (${set.size}/${session.totalBloques}).`
+        `Faltan bloques por recibir (${chunkMap.size}/${session.totalBloques}).`
       );
     }
   }
 
-  // Ensamblar binario desde chunks
+  // Ensamblar binario desde los bloques almacenados
   const buffers: Buffer[] = [];
   for (let i = 0; i < session.totalBloques; i++) {
-    const chunkPath = path.join(chunkDir, `chunk-${String(i).padStart(4, '0')}.part`);
-    try {
-      const part = await fs.readFile(chunkPath);
-      buffers.push(part);
-    } catch {
-      throw new ApiError(
-        409,
-        'BLOQUES_INCOMPLETOS',
-        `El bloque ${i} no se encuentra en almacenamiento temporal.`
-      );
-    }
+    buffers.push(Buffer.from(chunkMap.get(i)!, 'base64'));
   }
 
   const assembled = Buffer.concat(buffers);
@@ -290,12 +322,15 @@ export async function finalizarIngestaPdf(
     throw err;
   }
 
-  // Persistir PDF ensamblado
-  const storageRoot = getStorageRoot();
-  await fs.mkdir(storageRoot, { recursive: true });
-  const finalFileName = `${Date.now()}-${token.slice(0, 8)}.pdf`;
-  const finalPath = path.join(storageRoot, finalFileName);
-  await fs.writeFile(finalPath, assembled);
+  // Persistir PDF ensamblado en disco local (en Vercel Serverless es opcional/best-effort)
+  let finalFileName: string | null = null;
+  if (process.env.VERCEL !== '1') {
+    const storageRoot = getStorageRoot();
+    await fs.mkdir(storageRoot, { recursive: true });
+    finalFileName = `${Date.now()}-${token.slice(0, 8)}.pdf`;
+    const finalPath = path.join(storageRoot, finalFileName);
+    await fs.writeFile(finalPath, assembled);
+  }
 
   const tamanoMb = Math.max(
     0.1,
@@ -366,8 +401,11 @@ export async function finalizarIngestaPdf(
     return newBook.id;
   });
 
-  // Limpiar chunks temporales (best effort)
-  await fs.rm(chunkDir, { recursive: true, force: true }).catch(() => {});
+  // Limpiar bloques temporales de la base de datos tras publicar con éxito
+  await db
+    .delete(bloquesSubidaPdf)
+    .where(eq(bloquesSubidaPdf.sessionToken, token))
+    .catch(() => {});
 
   return obtenerLibroPorId(createdBookId);
 }

@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import {
   capitulosRenglones,
+  client,
   db,
   disciplinas,
   libros,
@@ -198,12 +199,42 @@ export async function obtenerLibroPorId(
   return row;
 }
 
+let templateColsEnsured = false;
+
+async function ensureTemplateColumns(): Promise<void> {
+  if (templateColsEnsured) return;
+  try {
+    const info = await client.execute('PRAGMA table_info(capitulos_renglones)');
+    const cols = new Set(info.rows.map((r) => String(r.name)));
+    if (!cols.has('tipo')) {
+      await client.execute(
+        "ALTER TABLE capitulos_renglones ADD COLUMN tipo TEXT NOT NULL DEFAULT 'parrafo'"
+      );
+    }
+    if (!cols.has('bloque')) {
+      await client.execute(
+        'ALTER TABLE capitulos_renglones ADD COLUMN bloque INTEGER NOT NULL DEFAULT 0'
+      );
+    }
+    if (!cols.has('etiqueta')) {
+      await client.execute(
+        'ALTER TABLE capitulos_renglones ADD COLUMN etiqueta TEXT'
+      );
+    }
+    templateColsEnsured = true;
+  } catch {
+    // Si ya existen o falla por concurrencia, continuamos
+    templateColsEnsured = true;
+  }
+}
+
 /**
  * RF-L2 y RF-L3: Obtener capítulos y renglones indexados (<1s sin abrir PDF binario).
  */
 export async function obtenerContenidoLibro(
   libroId: number
 ): Promise<LibroContenidoDTO> {
+  await ensureTemplateColumns();
   const libro = await obtenerLibroPorId(libroId);
 
   const rows = await db

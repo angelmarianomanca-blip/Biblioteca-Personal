@@ -125,6 +125,19 @@ export const sesionesSubidaPdf = sqliteTable(
   (table) => [index('idx_sesiones_usuario').on(table.usuarioId)]
 );
 
+export const bloquesSubidaPdf = sqliteTable(
+  'bloques_subida_pdf',
+  {
+    sessionToken: text('session_token').notNull(),
+    indice: integer('indice').notNull(),
+    datosBase64: text('datos_base64').notNull(),
+    creadoEn: text('creado_en').notNull(),
+  },
+  (table) => [
+    uniqueIndex('uq_bloque_sesion_indice').on(table.sessionToken, table.indice),
+  ]
+);
+
 export const progresoLectura = sqliteTable(
   'progreso_lectura',
   {
