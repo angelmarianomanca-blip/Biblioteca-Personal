@@ -484,42 +484,90 @@ export function UploadPdfModal({
                 <div
                   className={`skin-${piel} literary-sheet rounded-2xl p-5 shadow-lg`}
                 >
-                  <p
-                    className="text-[9px] uppercase tracking-[0.24em] text-center font-semibold"
-                    style={{ color: 'var(--paper-accent)' }}
-                  >
-                    CAPÍTULO I · EDICIÓN DIGITAL
-                  </p>
-                  <h4 className="font-editorial text-2xl font-semibold text-center mt-1">
-                    {titulo.trim() || 'Título de tu obra'}
-                  </h4>
-                  <p
-                    className="font-editorial italic text-xs text-center mb-3"
-                    style={{ color: 'var(--paper-muted)' }}
-                  >
-                    {autor.trim() || 'Autoría'}
-                  </p>
-                  <p className="font-editorial text-sm leading-relaxed literary-dropcap">
-                    El papel digital honra siglos de oficio impresor para que la lectura
-                    prolongada sea un descanso y jamás una fatiga ocular.
-                  </p>
-                  <div
-                    className="mt-3 rounded-xl border-l-2 px-3 py-2 text-xs"
-                    style={{
-                      borderColor: 'var(--paper-accent)',
-                      backgroundColor: 'var(--spot-bg)',
-                    }}
-                  >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p
+                        className="text-[8.5px] uppercase tracking-[0.22em] font-semibold"
+                        style={{ color: 'var(--paper-accent)' }}
+                      >
+                        CAPÍTULO 01 · EDICIÓN EDITORIAL
+                      </p>
+                      <h4 className="font-editorial text-2xl font-semibold mt-1 leading-tight truncate">
+                        {titulo.trim() || 'Título de tu obra'}
+                      </h4>
+                      <p
+                        className="font-editorial italic text-xs mt-0.5"
+                        style={{ color: 'var(--paper-muted)' }}
+                      >
+                        {autor.trim() || 'Autoría'}
+                      </p>
+                    </div>
                     <span
-                      className="block text-[9px] uppercase tracking-[0.2em] font-semibold mb-0.5"
-                      style={{ color: 'var(--paper-accent)' }}
+                      className="font-editorial text-4xl leading-none select-none shrink-0"
+                      style={{ color: 'var(--paper-watermark)' }}
                     >
-                      EJEMPLO · PRÁCTICA · COMENTARIO
+                      01
                     </span>
-                    <span className="font-editorial text-[13px] opacity-90">
-                      Cada sección especial queda diferenciada en su propio bloque y
-                      anclada al índice lateral.
+                  </div>
+
+                  <div className="my-3 flex items-center gap-2">
+                    <span
+                      className="flex-1 h-px"
+                      style={{ backgroundColor: 'var(--paper-gold)', opacity: 0.55 }}
+                    />
+                    <span className="text-[9px]" style={{ color: 'var(--paper-accent)' }}>
+                      ◆
                     </span>
+                    <span
+                      className="flex-1 h-px"
+                      style={{ backgroundColor: 'var(--paper-gold)', opacity: 0.55 }}
+                    />
+                  </div>
+
+                  <div className="literary-dropcap">
+                    <p className="font-editorial text-sm leading-relaxed">
+                      El papel digital honra siglos de oficio impresor para que la lectura
+                      prolongada sea un descanso y jamás una fatiga ocular.
+                    </p>
+                  </div>
+
+                  <div className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
+                    <div
+                      className="rounded-xl border border-t-[3px] px-2.5 py-2"
+                      style={{
+                        backgroundColor: 'var(--paper-sage-bg)',
+                        borderColor: 'var(--paper-sage-border)',
+                        borderTopColor: 'var(--paper-sage-accent)',
+                      }}
+                    >
+                      <span
+                        className="block text-[8px] uppercase tracking-[0.18em] font-bold mb-0.5"
+                        style={{ color: 'var(--paper-sage-accent)' }}
+                      >
+                        EJEMPLO APLICABLE
+                      </span>
+                      <span className="font-editorial text-xs opacity-90">
+                        Casos reales en tarjeta salvia.
+                      </span>
+                    </div>
+                    <div
+                      className="rounded-xl border border-l-[3px] px-2.5 py-2"
+                      style={{
+                        backgroundColor: 'var(--paper-amber-bg)',
+                        borderColor: 'var(--paper-amber-border)',
+                        borderLeftColor: 'var(--paper-amber-accent)',
+                      }}
+                    >
+                      <span
+                        className="block text-[8px] uppercase tracking-[0.18em] font-bold mb-0.5"
+                        style={{ color: 'var(--paper-amber-accent)' }}
+                      >
+                        PRÁCTICA · DESAFÍO
+                      </span>
+                      <span className="font-editorial text-xs opacity-90">
+                        Aplicación clara en ocre cálido.
+                      </span>
+                    </div>
                   </div>
                 </div>
               </div>

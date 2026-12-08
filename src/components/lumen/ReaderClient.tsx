@@ -6,9 +6,9 @@ import {
   Bookmark,
   BookOpen,
   CheckSquare,
+  Compass,
   Download,
   FileText,
-  Lightbulb,
   ListTree,
   MessageSquareQuote,
   PanelLeftClose,
@@ -31,7 +31,9 @@ import { SKIN_LABELS } from '@/lib/format';
 import {
   agruparRenglones,
   BOXED_TIPOS,
-  esListaNumerada,
+  esAptoParaCapitular,
+  esPullQuoteEditorial,
+  parseListaItem,
   TIPO_LABELS,
 } from '@/lib/estructura';
 import { useRoomAmbience } from './RoomAmbienceProvider';
@@ -69,7 +71,7 @@ function BlockTypeIcon({ tipo }: { tipo: TipoBloque }) {
   const cls = 'w-3.5 h-3.5 shrink-0';
   switch (tipo) {
     case 'ejemplo':
-      return <Lightbulb className={cls} />;
+      return <Compass className={cls} />;
     case 'practica':
       return <CheckSquare className={cls} />;
     case 'comentario':
@@ -194,10 +196,10 @@ export function ReaderClient({
     [currentChapter.renglones]
   );
 
-  // Índice del primer párrafo del capítulo para aplicar la letra capitular
+  // Índice del primer párrafo del capítulo apto para letra capitular editorial
   const firstParagraphLineIdx = useMemo(() => {
     const found = currentChapter.renglones.findIndex(
-      (r) => r.tipo === 'parrafo'
+      (r) => r.tipo === 'parrafo' && esAptoParaCapitular(r.texto)
     );
     return found;
   }, [currentChapter.renglones]);
@@ -871,10 +873,10 @@ export function ReaderClient({
               className="text-[10px] uppercase tracking-[0.22em] font-semibold"
               style={{ color: 'var(--paper-accent)' }}
             >
-              NAVEGACIÓN EDITORIAL
+              MAPA DE LECTURA
             </p>
             <h2 className="font-editorial text-2xl font-semibold leading-tight mt-0.5">
-              Índice de la obra
+              Índice editorial
             </h2>
           </div>
           <button
@@ -891,7 +893,7 @@ export function ReaderClient({
           </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 py-4 pb-28 space-y-1">
+        <nav className="flex-1 overflow-y-auto px-3.5 py-4 pb-28 space-y-1.5">
           {indice.map((item, i) => {
             const key = `${item.nivel}:${item.capituloIndex}:${item.renglonIndex}`;
             const isCurrent = key === activeIndiceKey;
@@ -902,40 +904,58 @@ export function ReaderClient({
                 key={`${key}-${i}`}
                 type="button"
                 onClick={() => jumpToIndiceItem(item)}
-                className={`w-full text-left rounded-xl transition cursor-pointer flex items-start gap-2.5 ${
-                  isTitle ? 'px-3 py-2.5 mt-1.5' : 'pl-7 pr-3 py-2 text-xs'
+                className={`w-full text-left transition cursor-pointer flex items-center gap-3 ${
+                  isTitle
+                    ? 'px-3 py-2.5 mt-1.5 rounded-2xl border'
+                    : 'pl-10 pr-3 py-1.5 rounded-xl text-xs'
                 }`}
-                style={{
-                  backgroundColor: isCurrent ? 'var(--spot-bg)' : 'transparent',
-                  borderLeft: isCurrent
-                    ? '2.5px solid var(--paper-accent)'
-                    : '2.5px solid transparent',
-                }}
+                style={
+                  isTitle
+                    ? {
+                        backgroundColor: isCurrent
+                          ? 'var(--paper-card-bg)'
+                          : 'transparent',
+                        borderColor: isCurrent
+                          ? 'var(--paper-gold)'
+                          : 'var(--paper-border)',
+                      }
+                    : {
+                        backgroundColor: isCurrent ? 'var(--spot-bg)' : 'transparent',
+                      }
+                }
               >
                 {isTitle ? (
                   <>
                     <span
-                      className="font-mono-num text-[10px] font-semibold pt-1 shrink-0"
-                      style={{ color: 'var(--paper-accent)' }}
+                      className="w-7 h-7 rounded-full border flex items-center justify-center font-editorial text-xs font-bold shrink-0"
+                      style={{
+                        backgroundColor: 'var(--paper-card-bg)',
+                        borderColor: isCurrent
+                          ? 'var(--paper-accent)'
+                          : 'var(--paper-gold)',
+                        color: 'var(--paper-accent)',
+                      }}
                     >
                       {String(item.capituloIndex + 1).padStart(2, '0')}
                     </span>
-                    <span className="font-editorial text-base font-semibold leading-snug">
+                    <span className="font-editorial text-[15px] font-semibold leading-snug line-clamp-2">
                       {item.titulo}
                     </span>
                   </>
                 ) : (
                   <>
                     <span
-                      className="w-1.5 h-1.5 rounded-full mt-1.5 shrink-0"
+                      className="text-[8px] shrink-0"
                       style={{
-                        backgroundColor: isCurrent
+                        color: isCurrent
                           ? 'var(--paper-accent)'
-                          : 'var(--paper-muted)',
+                          : 'var(--paper-gold)',
                       }}
-                    />
+                    >
+                      ◆
+                    </span>
                     <span
-                      className="leading-snug"
+                      className="leading-snug line-clamp-2"
                       style={{
                         color: isCurrent
                           ? 'var(--paper-ink)'
@@ -980,28 +1000,82 @@ export function ReaderClient({
         }`}
       >
         <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-10 pb-44">
-          <article className="literary-sheet rounded-[2.2rem] px-6 sm:px-16 py-12 sm:py-16 shadow-2xl">
+          <article className="literary-sheet rounded-[2rem] px-6 sm:px-14 py-10 sm:py-14 shadow-2xl">
+            {/* Encabezado corrido minimalista del pliego */}
             <div
-              className="text-center pb-9 mb-10 border-b"
-              style={{ borderColor: 'var(--paper-border)' }}
+              className="flex items-center justify-between gap-4 pb-3 mb-8 border-b font-sans text-[10px] uppercase tracking-[0.2em]"
+              style={{
+                borderColor: 'var(--paper-border)',
+                color: 'var(--paper-muted)',
+              }}
             >
+              <span className="truncate">{libro.titulo}</span>
+              <span className="shrink-0">{libro.autor}</span>
+            </div>
+
+            {/* Apertura de capítulo estilo edición impresa contemporánea */}
+            <div className="mb-10">
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <p
+                  className="font-sans text-[11px] uppercase tracking-[0.24em] font-semibold"
+                  style={{ color: 'var(--paper-accent)' }}
+                >
+                  CAPÍTULO {String(capituloIndex + 1).padStart(2, '0')} ·{' '}
+                  {libro.disciplinaNombre.toUpperCase()}
+                </p>
+                <span
+                  className="px-3 py-1 rounded-full font-sans text-[10px] uppercase tracking-[0.18em] font-semibold border"
+                  style={{
+                    backgroundColor: 'var(--paper-pill-bg)',
+                    borderColor: 'var(--paper-border)',
+                    color: 'var(--paper-pill-text)',
+                  }}
+                >
+                  {libro.disciplinaNombre}
+                </span>
+              </div>
+
+              <div className="mt-3 flex items-start justify-between gap-6">
+                <div className="min-w-0 flex-1">
+                  <h1 className="font-editorial text-3xl sm:text-5xl font-semibold leading-[1.12] tracking-tight">
+                    {currentChapter.capituloTitulo}
+                  </h1>
+                  <p
+                    className="font-editorial italic text-lg sm:text-xl mt-2"
+                    style={{ color: 'var(--paper-muted)' }}
+                  >
+                    {libro.titulo} · {libro.autor}
+                  </p>
+                </div>
+                <span
+                  aria-hidden="true"
+                  className="hidden sm:block font-editorial text-6xl sm:text-7xl leading-none font-normal select-none shrink-0"
+                  style={{ color: 'var(--paper-watermark)' }}
+                >
+                  {String(capituloIndex + 1).padStart(2, '0')}
+                </span>
+              </div>
+
+              {/* Filete de ancho completo con rombo central */}
+              <div className="mt-7 flex items-center gap-3">
+                <span
+                  className="flex-1 h-px"
+                  style={{ backgroundColor: 'var(--paper-gold)', opacity: 0.55 }}
+                />
+                <span
+                  className="text-xs select-none"
+                  style={{ color: 'var(--paper-accent)' }}
+                >
+                  ◆
+                </span>
+                <span
+                  className="flex-1 h-px"
+                  style={{ backgroundColor: 'var(--paper-gold)', opacity: 0.55 }}
+                />
+              </div>
+
               <p
-                className="text-[11px] uppercase tracking-[0.28em] font-semibold"
-                style={{ color: 'var(--paper-accent)' }}
-              >
-                {currentChapter.capituloTitulo}
-              </p>
-              <h1 className="font-editorial text-4xl sm:text-5xl font-semibold mt-3 leading-tight">
-                {libro.titulo}
-              </h1>
-              <p
-                className="font-editorial italic text-xl mt-2"
-                style={{ color: 'var(--paper-muted)' }}
-              >
-                {libro.autor}
-              </p>
-              <p
-                className="text-[11px] mt-4 opacity-70"
+                className="font-sans text-[10px] mt-4 text-center opacity-65"
                 style={{ color: 'var(--paper-muted)' }}
               >
                 Atajos: Espacio (Play/Pausa) · ↑/↓ (Renglón) · I (Índice) · F
@@ -1017,86 +1091,247 @@ export function ReaderClient({
               style={{ fontSize: `${fontSize}px` }}
             >
               {groupedBlocks.map((group, gIdx) => {
-                // 1. Subtítulo anclable
+                // 1. Subtítulo anclable (barra horizontal + versalitas o barra vertical elegante)
                 if (group.tipo === 'subtitulo') {
                   const item = group.items[0];
+                  const isShortUpper =
+                    item.row.texto.length <= 42 &&
+                    item.row.texto === item.row.texto.toUpperCase();
+
+                  if (isShortUpper) {
+                    return (
+                      <div key={`sub-${gIdx}`} className="pt-7 pb-1">
+                        <div className="flex items-center gap-3">
+                          <span
+                            className="w-6 h-[2px] rounded-full shrink-0"
+                            style={{ backgroundColor: 'var(--paper-accent)' }}
+                          />
+                          <div className="flex-1 min-w-0">
+                            {renderInteractiveLine(
+                              item.row,
+                              item.idx,
+                              'font-sans text-[12px] uppercase tracking-[0.22em] font-bold !py-1.5 !my-0'
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  }
+
                   return (
                     <div
                       key={`sub-${gIdx}`}
-                      className="pt-6 pb-1 border-b"
-                      style={{ borderColor: 'var(--paper-border)' }}
+                      className="pt-7 pb-1 pl-4 border-l-[3px]"
+                      style={{ borderColor: 'var(--paper-accent)' }}
                     >
-                      <div className="flex items-center gap-2 font-sans text-[10px] uppercase tracking-[0.22em] font-semibold mb-1" style={{ color: 'var(--paper-accent)' }}>
-                        <span>◆</span>
-                        <span>Subsección</span>
-                      </div>
                       {renderInteractiveLine(
                         item.row,
                         item.idx,
-                        'font-semibold tracking-tight text-[1.18em] leading-snug'
+                        'font-semibold tracking-tight text-[1.18em] leading-snug !my-0 !py-1'
                       )}
                     </div>
                   );
                 }
 
-                // 2. Bloques especiales (Ejemplo, Práctica, Comentario, Cita, Nota, Definición, Oración)
+                // 2. Bloques editoriales diferenciados
                 if (BOXED_TIPOS.has(group.tipo)) {
-                  const badge =
+                  const combinedText = group.items
+                    .map((x) => x.row.texto)
+                    .join(' ')
+                    .trim();
+
+                  // 2a. Pull-Quote centrado entre filetes dorados
+                  if (
+                    esPullQuoteEditorial(group.tipo, combinedText, group.etiqueta)
+                  ) {
+                    return (
+                      <blockquote
+                        key={`pq-${gIdx}`}
+                        className="editorial-pullquote"
+                      >
+                        <div className="text-[1.08em] leading-relaxed">
+                          {group.items.map(({ row, idx }) =>
+                            renderInteractiveLine(row, idx, 'text-center')
+                          )}
+                        </div>
+                      </blockquote>
+                    );
+                  }
+
+                  // 2b. Oración centrada con ornamento ── ◊ ──
+                  if (group.tipo === 'oracion') {
+                    const badge = group.etiqueta || 'ORACIÓN FINAL';
+                    return (
+                      <div
+                        key={`ora-${gIdx}`}
+                        className="editorial-callout editorial-callout-oracion"
+                      >
+                        <div className="flex items-center justify-center gap-2.5 mb-2 not-italic">
+                          <span
+                            className="w-10 h-px"
+                            style={{ backgroundColor: 'var(--paper-gold)' }}
+                          />
+                          <span
+                            className="text-xs"
+                            style={{ color: 'var(--paper-accent)' }}
+                          >
+                            ◊
+                          </span>
+                          <span
+                            className="w-10 h-px"
+                            style={{ backgroundColor: 'var(--paper-gold)' }}
+                          />
+                        </div>
+                        <p
+                          className="font-sans text-[10px] uppercase tracking-[0.24em] font-bold mb-3 not-italic"
+                          style={{ color: 'var(--paper-accent)' }}
+                        >
+                          {badge}
+                        </p>
+                        <div className="space-y-1">
+                          {group.items.map(({ row, idx }) =>
+                            renderInteractiveLine(row, idx, 'text-center')
+                          )}
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  // 2c. Definición / Glosario (dos partes limpias con separador fino)
+                  if (group.tipo === 'definicion') {
+                    const term = group.etiqueta || 'Término';
+                    return (
+                      <div
+                        key={`def-${gIdx}`}
+                        className="my-4 pl-4 py-2 border-l-2 border-b"
+                        style={{
+                          borderLeftColor: 'var(--paper-gold)',
+                          borderBottomColor: 'var(--paper-border)',
+                        }}
+                      >
+                        <p
+                          className="font-sans text-xs uppercase tracking-[0.16em] font-bold mb-1"
+                          style={{ color: 'var(--paper-accent)' }}
+                        >
+                          {term}
+                        </p>
+                        <div className="space-y-1">
+                          {group.items.map(({ row, idx }) =>
+                            renderInteractiveLine(row, idx)
+                          )}
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  // 2d. Tarjetas temáticas: Ejemplo (Salvia + barra superior), Práctica (Ámbar + barra izquierda), Cita (Pergamino + «), Nota / Comentario
+                  const isEjemplo = group.tipo === 'ejemplo';
+                  const isPractica = group.tipo === 'practica';
+                  const isCita = group.tipo === 'cita';
+                  const isNota = group.tipo === 'nota';
+
+                  let badge =
                     group.etiqueta || TIPO_LABELS[group.tipo] || 'Destacado';
-                  const variantClass =
-                    group.tipo === 'practica'
-                      ? 'editorial-callout-practica'
-                      : group.tipo === 'ejemplo'
-                      ? 'editorial-callout-ejemplo'
-                      : group.tipo === 'cita' || group.tipo === 'oracion'
-                      ? 'editorial-callout-cita'
-                      : '';
+                  let cardHeading: string | null = null;
+                  if (isEjemplo && group.etiqueta && group.etiqueta.includes('·')) {
+                    const parts = group.etiqueta.split('·').map((s) => s.trim());
+                    badge = 'En la vida real · Ejemplo aplicable';
+                    if (parts[1] && !/ejemplo\s+aplicable/i.test(parts[1])) {
+                      cardHeading = parts[1];
+                    }
+                  }
+
+                  const variantClass = isEjemplo
+                    ? 'editorial-callout-ejemplo'
+                    : isPractica
+                    ? 'editorial-callout-practica'
+                    : isCita
+                    ? 'editorial-callout-cita'
+                    : isNota
+                    ? 'editorial-callout-nota'
+                    : '';
+
+                  const badgeColor = isEjemplo
+                    ? 'var(--paper-sage-accent)'
+                    : isPractica
+                    ? 'var(--paper-amber-accent)'
+                    : isNota
+                    ? 'var(--paper-gold)'
+                    : 'var(--paper-accent)';
 
                   return (
                     <div
                       key={`box-${gIdx}`}
                       className={`editorial-callout ${variantClass}`}
                     >
+                      {isCita && (
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none select-none absolute top-3 right-5 font-editorial text-5xl leading-none font-bold"
+                          style={{ color: 'var(--paper-watermark)' }}
+                        >
+                          «
+                        </span>
+                      )}
                       <div
-                        className="font-sans text-[10px] uppercase tracking-[0.22em] font-semibold flex items-center gap-1.5 mb-2 not-italic"
-                        style={{ color: 'var(--paper-accent)' }}
+                        className="font-sans text-[10px] uppercase tracking-[0.22em] font-bold flex items-center gap-2 mb-2.5 not-italic"
+                        style={{ color: badgeColor }}
                       >
                         <BlockTypeIcon tipo={group.tipo} />
                         <span>{badge}</span>
                       </div>
+                      {cardHeading && (
+                        <h3 className="font-editorial text-[1.22em] font-semibold leading-snug mb-2">
+                          {cardHeading}
+                        </h3>
+                      )}
                       <div className="space-y-1">
                         {group.items.map(({ row, idx }) =>
-                          renderInteractiveLine(row, idx)
+                          renderInteractiveLine(
+                            row,
+                            idx,
+                            isCita && combinedText.length < 280 ? 'italic' : ''
+                          )
                         )}
                       </div>
                     </div>
                   );
                 }
 
-                // 3. Listas con viñetas o numeradas
+                // 3. Listas editoriales con numeración 01, 02 en acento o rombo
                 if (group.tipo === 'lista') {
                   return (
                     <div
                       key={`list-${gIdx}`}
-                      className="my-4 pl-3 sm:pl-5 space-y-1.5"
+                      className="my-5 pl-1 sm:pl-3 space-y-2"
                     >
                       {group.items.map(({ row, idx }) => {
-                        const numbered = esListaNumerada(row.texto);
+                        const { marcador, cuerpo } = parseListaItem(row.texto);
                         return (
                           <div
                             key={`li-${idx}`}
-                            className="flex items-baseline gap-2.5"
+                            className="flex items-baseline gap-3"
                           >
-                            {!numbered && (
+                            {marcador ? (
                               <span
-                                className="text-sm shrink-0 select-none"
+                                className="font-editorial text-[0.95em] font-bold shrink-0 select-none min-w-[1.6rem]"
                                 style={{ color: 'var(--paper-accent)' }}
                               >
-                                •
+                                {marcador}
+                              </span>
+                            ) : (
+                              <span
+                                className="text-[10px] shrink-0 select-none mt-1"
+                                style={{ color: 'var(--paper-accent)' }}
+                              >
+                                ◆
                               </span>
                             )}
                             <div className="flex-1 min-w-0">
-                              {renderInteractiveLine(row, idx)}
+                              {renderInteractiveLine(
+                                { ...row, texto: cuerpo },
+                                idx
+                              )}
                             </div>
                           </div>
                         );
@@ -1105,9 +1340,9 @@ export function ReaderClient({
                   );
                 }
 
-                // 4. Párrafo editorial clásico (con capitular en el primero del capítulo)
+                // 4. Párrafo editorial clásico (capitular hundida real solo si es apto)
                 return (
-                  <div key={`par-${gIdx}`} className="space-y-1.5 my-2">
+                  <div key={`par-${gIdx}`} className="space-y-1.5 my-2.5">
                     {group.items.map(({ row, idx }) =>
                       renderInteractiveLine(
                         row,

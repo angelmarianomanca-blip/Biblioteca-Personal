@@ -268,53 +268,102 @@ body {
 
 /* ==========================================================================
    CUATRO PIELES EDITORIALES (ATRIL EN VIVO, PREVIEW Y LECTOR PANTALLA COMPLETA)
+   Paleta inspirada y elevada sobre edición impresa contemporánea
    ========================================================================== */
 .skin-marfil {
-  --paper-outer: #EDE6D8;
-  --paper-sheet: #FAF6EE;
-  --paper-ink: #1D1915;
-  --paper-muted: #6C6358;
-  --paper-border: #DFD5C3;
-  --paper-accent: #B85620;
-  --spot-bg: rgba(216, 105, 40, 0.13);
-  --spot-border: #D86928;
-  --spot-shadow: 0 10px 34px rgba(216, 105, 40, 0.18);
+  --paper-outer: #F2ECE1;
+  --paper-sheet: #FCF9F4;
+  --paper-ink: #221C17;
+  --paper-muted: #6B6055;
+  --paper-border: #E5DAC9;
+  --paper-accent: #943B29;
+  --paper-gold: #B9904A;
+  --paper-watermark: #E4D8C5;
+  --paper-card-bg: #F6F0E6;
+  --paper-card-border: #E5D9C7;
+  --paper-sage-bg: #EFF3EE;
+  --paper-sage-border: #D1DDD1;
+  --paper-sage-accent: #3F5D4B;
+  --paper-amber-bg: #FAF4E7;
+  --paper-amber-border: #E5D2AE;
+  --paper-amber-accent: #B07829;
+  --paper-pill-bg: #EFECE5;
+  --paper-pill-text: #5B554C;
+  --spot-bg: rgba(148, 59, 41, 0.09);
+  --spot-border: #943B29;
+  --spot-shadow: 0 10px 30px rgba(148, 59, 41, 0.12);
 }
 
 .skin-sepia {
-  --paper-outer: #E4D5BC;
-  --paper-sheet: #F1E5CE;
+  --paper-outer: #E5D6BC;
+  --paper-sheet: #F3E8D3;
   --paper-ink: #2E2115;
-  --paper-muted: #735D46;
+  --paper-muted: #705A43;
   --paper-border: #D4C0A0;
-  --paper-accent: #9A5220;
-  --spot-bg: rgba(166, 92, 34, 0.16);
-  --spot-border: #A65C22;
-  --spot-shadow: 0 10px 34px rgba(154, 82, 32, 0.22);
+  --paper-accent: #944221;
+  --paper-gold: #AB7A38;
+  --paper-watermark: #D9C6A8;
+  --paper-card-bg: #EBDCB4;
+  --paper-card-border: #D2BA94;
+  --paper-sage-bg: #E5E3CE;
+  --paper-sage-border: #C5C2A8;
+  --paper-sage-accent: #465E42;
+  --paper-amber-bg: #EFE2C5;
+  --paper-amber-border: #D4B785;
+  --paper-amber-accent: #9E6624;
+  --paper-pill-bg: #E4D3B6;
+  --paper-pill-text: #5B4632;
+  --spot-bg: rgba(148, 66, 33, 0.12);
+  --spot-border: #944221;
+  --spot-shadow: 0 10px 30px rgba(148, 66, 33, 0.16);
 }
 
 .skin-nocturna {
   --paper-outer: #100D0A;
-  --paper-sheet: #191511;
+  --paper-sheet: #181410;
   --paper-ink: #EFE9DF;
-  --paper-muted: #9A8F82;
+  --paper-muted: #9E9284;
   --paper-border: rgba(244, 239, 230, 0.12);
-  --paper-accent: #E59256;
-  --spot-bg: rgba(216, 105, 40, 0.17);
-  --spot-border: #E59256;
-  --spot-shadow: 0 0 38px rgba(216, 105, 40, 0.24);
+  --paper-accent: #E38D54;
+  --paper-gold: #D4A862;
+  --paper-watermark: #362D25;
+  --paper-card-bg: #211B16;
+  --paper-card-border: rgba(244, 239, 230, 0.13);
+  --paper-sage-bg: #1B241F;
+  --paper-sage-border: rgba(140, 194, 158, 0.22);
+  --paper-sage-accent: #8CC29E;
+  --paper-amber-bg: #241E15;
+  --paper-amber-border: rgba(229, 169, 98, 0.25);
+  --paper-amber-accent: #E5B462;
+  --paper-pill-bg: #28211A;
+  --paper-pill-text: #CFC3B4;
+  --spot-bg: rgba(227, 141, 84, 0.14);
+  --spot-border: #E38D54;
+  --spot-shadow: 0 0 34px rgba(216, 105, 40, 0.2);
 }
 
 .skin-bosque {
-  --paper-outer: #0E1612;
-  --paper-sheet: #14201A;
-  --paper-ink: #E8F0EB;
-  --paper-muted: #8CA396;
+  --paper-outer: #0D1511;
+  --paper-sheet: #131F19;
+  --paper-ink: #EAF2ED;
+  --paper-muted: #8FA699;
   --paper-border: rgba(212, 175, 55, 0.18);
   --paper-accent: #D6AE58;
-  --spot-bg: rgba(214, 174, 88, 0.14);
+  --paper-gold: #D6AE58;
+  --paper-watermark: #24382E;
+  --paper-card-bg: #192821;
+  --paper-card-border: rgba(214, 174, 88, 0.2);
+  --paper-sage-bg: #1C2E25;
+  --paper-sage-border: rgba(163, 214, 184, 0.24);
+  --paper-sage-accent: #A3D6B8;
+  --paper-amber-bg: #232A1D;
+  --paper-amber-border: rgba(224, 186, 97, 0.26);
+  --paper-amber-accent: #E0BA61;
+  --paper-pill-bg: #1F3228;
+  --paper-pill-text: #C5D9CD;
+  --spot-bg: rgba(214, 174, 88, 0.13);
   --spot-border: #D6AE58;
-  --spot-shadow: 0 0 36px rgba(214, 174, 88, 0.22);
+  --spot-shadow: 0 0 34px rgba(214, 174, 88, 0.2);
 }
 
 .literary-sheet {
@@ -324,13 +373,15 @@ body {
   transition: background-color 0.45s ease, color 0.45s ease, border-color 0.45s ease;
 }
 
-.literary-dropcap::first-letter {
+.literary-dropcap p::first-letter {
   font-family: var(--font-cormorant), 'Cormorant Garamond', Georgia, serif;
-  font-size: 1.95em;
-  line-height: 0.72;
+  float: left;
+  font-size: 3.15em;
+  line-height: 0.78;
   font-weight: 600;
   color: var(--paper-accent);
-  margin-right: 0.02em;
+  padding-right: 0.14em;
+  padding-top: 0.08em;
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -385,32 +436,75 @@ body {
   z-index: 2;
 }
 
-/* Bloques semánticos de la Plantilla Editorial (adaptables a las 4 pieles) */
+/* Bloques semánticos de la Plantilla Editorial (estilo impreso de lujo adaptable a las 4 pieles) */
 .editorial-callout {
-  border: 1px solid var(--paper-border);
-  border-left: 3.5px solid var(--paper-accent);
-  background-color: color-mix(in srgb, var(--paper-accent) 6%, var(--paper-sheet));
-  border-radius: 1.15rem;
-  padding: 1rem 1.25rem;
-  margin: 1.35rem 0;
+  position: relative;
+  border: 1px solid var(--paper-card-border);
+  border-left: 4px solid var(--paper-accent);
+  background-color: var(--paper-card-bg);
+  border-radius: 1rem;
+  padding: 1.25rem 1.5rem;
+  margin: 1.65rem 0;
   transition: background-color 0.4s ease, border-color 0.4s ease;
 }
-.editorial-callout-practica {
-  border-left-color: #D86928;
-  background-color: color-mix(in srgb, #D86928 8%, var(--paper-sheet));
-}
 .editorial-callout-ejemplo {
-  border-left-color: #C98A3E;
-  background-color: color-mix(in srgb, #C98A3E 8%, var(--paper-sheet));
+  border-color: var(--paper-sage-border);
+  border-left: 1px solid var(--paper-sage-border);
+  border-top: 3.5px solid var(--paper-sage-accent);
+  background-color: var(--paper-sage-bg);
 }
-.editorial-callout-cita,
+.editorial-callout-practica {
+  border-color: var(--paper-amber-border);
+  border-left: 4px solid var(--paper-amber-accent);
+  background-color: var(--paper-amber-bg);
+}
+.editorial-callout-cita {
+  border-color: var(--paper-card-border);
+  border-left: 4px solid var(--paper-accent);
+  background-color: var(--paper-card-bg);
+}
 .editorial-callout-oracion {
+  border-color: var(--paper-card-border);
+  border-left: 1px solid var(--paper-card-border);
+  background-color: var(--paper-card-bg);
+  text-align: center;
   font-style: italic;
-  background-color: color-mix(in srgb, var(--paper-muted) 6%, var(--paper-sheet));
+  padding: 1.5rem 1.75rem;
+}
+.editorial-callout-nota {
+  border-color: var(--paper-card-border);
+  border-left: 3.5px solid var(--paper-gold);
+  background-color: var(--paper-card-bg);
 }
 .editorial-callout .optical-line {
   margin: 0.15rem -0.45rem;
   padding: 0.4rem 0.75rem;
+}
+
+.editorial-pullquote {
+  margin: 2rem auto;
+  max-width: 90%;
+  text-align: center;
+  padding: 1.35rem 1rem;
+  color: var(--paper-accent);
+  font-style: italic;
+  position: relative;
+}
+.editorial-pullquote::before,
+.editorial-pullquote::after {
+  content: '';
+  display: block;
+  width: 7.5rem;
+  height: 1px;
+  background-color: var(--paper-gold);
+  margin: 0 auto;
+  opacity: 0.85;
+}
+.editorial-pullquote::before {
+  margin-bottom: 1rem;
+}
+.editorial-pullquote::after {
+  margin-top: 1rem;
 }
 
 /* Ecualizador acústico cálido */

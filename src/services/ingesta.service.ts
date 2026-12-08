@@ -479,10 +479,23 @@ export async function remaquetarLibroConPlantilla(
   if (!extractedCapitulos) {
     const current = await obtenerContenidoLibro(libroId, { usuarioId: actor.id });
     const reconstructed = current.capitulos
-      .map(
-        (ch) =>
-          `${ch.capituloTitulo}\n\n${ch.renglones.map((r) => r.texto).join('\n\n')}`
-      )
+      .map((ch) => {
+        // Re-agrupar renglones por bloque para reconstruir párrafos completos y no oraciones sueltas
+        const byBlock: Array<{ bloque: number; tipo: string; texts: string[] }> = [];
+        for (const r of ch.renglones) {
+          const last = byBlock[byBlock.length - 1];
+          if (last && last.bloque === r.bloque && last.tipo === r.tipo && r.tipo !== 'subtitulo' && r.tipo !== 'lista') {
+            last.texts.push(r.texto);
+          } else {
+            byBlock.push({ bloque: r.bloque, tipo: r.tipo, texts: [r.texto] });
+          }
+        }
+        const body = byBlock.map((b) => b.texts.join(' ')).join('\n\n');
+        const isSynthetic = /^CAP[IÍ]TULO\s+I\s*·\s*(EDICI[ÓO]N\s+DIGITAL|LECTURA\s+PRINCIPAL)$/i.test(
+          ch.capituloTitulo.trim()
+        );
+        return isSynthetic ? body : `${ch.capituloTitulo}\n\n${body}`;
+      })
       .join('\n\n');
     const res = await structureEditorialText(reconstructed, {
       usarIA: options?.usarIA !== false,
