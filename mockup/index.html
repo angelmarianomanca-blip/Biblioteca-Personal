@@ -1,0 +1,1197 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LUMEN — Santuario Editorial &amp; Audiolibro Óptico</title>
+
+  <!-- Google Fonts: Cormorant Garamond (Editorial), Plus Jakarta Sans (UI) & JetBrains Mono (Índices) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Estilos Editoriales LUMEN -->
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body class="selection:bg-[#D86928]/35 selection:text-[#F4EFE6]">
+
+  <!-- =====================================================================
+       VISTA 1: RECORRIDO ARQUITECTÓNICO & PORTADA EDITORIAL (ADN ARKO)
+       ===================================================================== -->
+  <div id="view-landing" class="relative">
+
+    <!-- PÍLDORA FLOTANTE SUPERIOR IZQUIERDA (COMPOSICIÓN EXACTA ARKO) -->
+    <header class="fixed top-4 sm:top-5 left-4 sm:left-8 right-4 sm:right-8 z-40 flex items-center justify-between pointer-events-none">
+      <nav class="arko-pill rounded-full px-3.5 sm:px-4 py-2 flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
+        <!-- Wordmark geométrico a medida -->
+        <button type="button" onclick="jumpToSpatialStop(0)" class="flex items-center gap-2 pl-1.5 pr-2.5 py-1 cursor-pointer group" aria-label="Inicio LUMEN">
+          <svg class="w-4 h-4 text-[#D86928] transition-transform duration-500 group-hover:rotate-45" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+            <circle cx="12" cy="12" r="9.2" stroke-opacity="0.45" />
+            <circle cx="12" cy="12" r="4.2" />
+          </svg>
+          <span class="text-xs sm:text-[13px] font-semibold tracking-[0.28em] text-[#F4EFE6]">LUMEN</span>
+        </button>
+
+        <!-- Enlaces centrales con Scroll-Spy -->
+        <div class="hidden lg:flex items-center gap-0.5 text-xs">
+          <button type="button" data-spy="recorrido" onclick="jumpToSpatialStop(0)" class="nav-item-pill is-active px-3.5 py-1.5 rounded-full font-medium cursor-pointer">
+            Recorrido
+          </button>
+          <button type="button" data-spy="acervo" onclick="scrollToSection('acervo')" class="nav-item-pill px-3.5 py-1.5 rounded-full font-medium cursor-pointer">
+            Acervo
+          </button>
+          <button type="button" data-spy="atril-vivo" onclick="scrollToSection('atril-vivo')" class="nav-item-pill px-3.5 py-1.5 rounded-full font-medium cursor-pointer">
+            Atril Vivo
+          </button>
+          <button type="button" data-spy="experiencias" onclick="scrollToSection('experiencias')" class="nav-item-pill px-3.5 py-1.5 rounded-full font-medium cursor-pointer">
+            Ingeniería
+          </button>
+          <button type="button" data-spy="preguntas" onclick="scrollToSection('preguntas')" class="nav-item-pill px-3.5 py-1.5 rounded-full font-medium cursor-pointer">
+            Preguntas
+          </button>
+        </div>
+
+        <!-- CTA Terracota firma -->
+        <button
+          type="button"
+          onclick="quickEnterWorkspace(state.role)"
+          class="ml-1 px-4 py-1.5 rounded-full bg-[#D86928] hover:bg-[#E57838] text-white text-xs font-semibold transition shadow-lg shadow-[#D86928]/25 cursor-pointer whitespace-nowrap"
+        >
+          Mi Biblioteca
+        </button>
+
+        <!-- Menú compacto móvil (2 líneas minimalistas) -->
+        <button type="button" onclick="toggleMobileMenu()" class="lg:hidden p-2 text-[#F4EFE6] cursor-pointer" aria-label="Abrir menú">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" d="M4 9h16M4 15h11" />
+          </svg>
+        </button>
+      </nav>
+
+      <!-- PÍLDORA UTILITARIA DISCRETA DERECHA (ROL EN 1 CLIC, AUDIO SALA, SUBIR PDF) -->
+      <div class="hidden md:flex items-center gap-1.5 arko-pill rounded-full px-2.5 py-1.5 pointer-events-auto">
+        <button
+          type="button"
+          onclick="toggleRoomAmbience()"
+          title="Activar sonido cálido de sala de lectura"
+          class="px-3 py-1 rounded-full text-[11px] text-[#B6ABA0] hover:text-[#F4EFE6] hover:bg-white/[0.06] transition flex items-center gap-1.5 cursor-pointer"
+        >
+          <span class="ambience-dot w-1.5 h-1.5 rounded-full bg-white/35"></span>
+          <span class="ambience-btn-label">Sala</span>
+        </button>
+
+        <span class="w-px h-3.5 bg-white/10"></span>
+
+        <button
+          type="button"
+          onclick="toggleGlobalRole()"
+          title="Alternar permisos entre Administrador y Lector al instante"
+          class="px-3 py-1 rounded-full text-[11px] font-medium text-[#F4EFE6] hover:bg-white/[0.08] transition flex items-center gap-1.5 cursor-pointer"
+        >
+          <span class="global-role-dot w-2 h-2 rounded-full bg-[#D86928]"></span>
+          <span class="global-role-label">Rol: Admin</span>
+        </button>
+
+        <button
+          type="button"
+          onclick="openUploadModal()"
+          class="admin-only-trigger px-3 py-1 rounded-full text-[11px] font-semibold bg-white/[0.07] hover:bg-white/[0.14] text-[#E5A962] transition cursor-pointer"
+        >
+          + Cargar PDF
+        </button>
+
+        <button
+          type="button"
+          onclick="switchMainView('login')"
+          class="px-2.5 py-1 rounded-full text-[11px] text-[#857B70] hover:text-[#F4EFE6] transition cursor-pointer"
+        >
+          Acceso
+        </button>
+      </div>
+    </header>
+
+    <!-- Menú desplegable móvil -->
+    <div id="mobile-nav-sheet" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-md p-5 lg:hidden" onclick="toggleMobileMenu()">
+      <div class="arko-pill rounded-3xl p-6 max-w-sm ml-auto space-y-4" onclick="event.stopPropagation()">
+        <div class="flex items-center justify-between border-b border-white/10 pb-3">
+          <span class="text-xs font-semibold tracking-[0.26em] text-[#F4EFE6]">LUMEN</span>
+          <button type="button" onclick="toggleMobileMenu()" class="text-sm text-[#B6ABA0] cursor-pointer">✕</button>
+        </div>
+        <div class="flex flex-col gap-2 text-sm">
+          <button type="button" onclick="toggleMobileMenu(); jumpToSpatialStop(0)" class="py-2 text-left text-[#F4EFE6]">01 · Recorrido Espacial</button>
+          <button type="button" onclick="toggleMobileMenu(); scrollToSection('acervo')" class="py-2 text-left text-[#F4EFE6]">02 · Acervo Curado</button>
+          <button type="button" onclick="toggleMobileMenu(); scrollToSection('atril-vivo')" class="py-2 text-left text-[#F4EFE6]">03 · Atril en Vivo</button>
+          <button type="button" onclick="toggleMobileMenu(); scrollToSection('preguntas')" class="py-2 text-left text-[#F4EFE6]">04 · Arquitectura &amp; FAQ</button>
+        </div>
+        <div class="pt-3 border-t border-white/10 flex flex-wrap gap-2">
+          <button type="button" onclick="toggleGlobalRole()" class="px-3.5 py-2 rounded-full bg-white/10 text-xs text-[#F4EFE6] flex items-center gap-1.5">
+            <span class="global-role-dot w-2 h-2 rounded-full bg-[#D86928]"></span>
+            <span class="global-role-label">Rol: Admin</span>
+          </button>
+          <button type="button" onclick="toggleMobileMenu(); openUploadModal()" class="px-3.5 py-2 rounded-full bg-[#D86928] text-xs font-semibold text-white">
+            + Cargar PDF
+          </button>
+          <button type="button" onclick="toggleMobileMenu(); switchMainView('login')" class="px-3.5 py-2 rounded-full bg-white/5 text-xs text-[#B6ABA0]">
+            Pantalla /login
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================================================================
+         SECCIÓN 1: RECORRIDO ARQUITECTÓNICO CONTINUO (#recorrido — 310vh)
+         Sin tarjetas pesadas en el centro: 72% arquitectura pura + tipografía
+         editorial en el cuadrante inferior izquierdo + riel espacial derecho.
+         =================================================================== -->
+    <section id="recorrido" aria-label="Recorrido espacial por el santuario LUMEN">
+      <div class="spatial-stage" data-stage>
+        <!-- Motor WebGL 2.5D con proyección de profundidad y avance óptico -->
+        <canvas id="spatial-webgl-canvas"></canvas>
+        <div id="spatial-fallback-layers"></div>
+
+        <!-- Scrims cálidos estilo Arko -->
+        <div class="arko-scrim-primary"></div>
+        <div id="arko-mood-veil" class="arko-scrim-mood"></div>
+
+        <!-- RIEL VERTICAL DERECHO DE ESTANCIAS (EXACTO AL VIDEO DE ARKO) -->
+        <aside class="hidden sm:flex flex-col items-end gap-3.5 absolute right-5 md:right-8 top-1/2 -translate-y-1/2 z-30">
+          <button type="button" onclick="jumpToSpatialStop(0)" class="arko-rail-btn is-active flex items-center gap-3 py-0.5 cursor-pointer">
+            <span class="arko-rail-label px-3 py-1 rounded-full text-[11px] text-[#F4EFE6] whitespace-nowrap">El umbral de piedra</span>
+            <span class="arko-rail-dot"></span>
+          </button>
+          <button type="button" onclick="jumpToSpatialStop(1)" class="arko-rail-btn flex items-center gap-3 py-0.5 cursor-pointer">
+            <span class="arko-rail-label px-3 py-1 rounded-full text-[11px] text-[#F4EFE6] whitespace-nowrap">La galería de volúmenes</span>
+            <span class="arko-rail-dot"></span>
+          </button>
+          <button type="button" onclick="jumpToSpatialStop(2)" class="arko-rail-btn flex items-center gap-3 py-0.5 cursor-pointer">
+            <span class="arko-rail-label px-3 py-1 rounded-full text-[11px] text-[#F4EFE6] whitespace-nowrap">La mesa redonda</span>
+            <span class="arko-rail-dot"></span>
+          </button>
+          <button type="button" onclick="jumpToSpatialStop(3)" class="arko-rail-btn flex items-center gap-3 py-0.5 cursor-pointer">
+            <span class="arko-rail-label px-3 py-1 rounded-full text-[11px] text-[#F4EFE6] whitespace-nowrap">El atril acústico</span>
+            <span class="arko-rail-dot"></span>
+          </button>
+          <button type="button" onclick="jumpToSpatialStop(4)" class="arko-rail-btn flex items-center gap-3 py-0.5 cursor-pointer">
+            <span class="arko-rail-label px-3 py-1 rounded-full text-[11px] text-[#F4EFE6] whitespace-nowrap">El santuario privado</span>
+            <span class="arko-rail-dot"></span>
+          </button>
+
+          <button
+            type="button"
+            onclick="scrollToSection('acervo')"
+            title="Saltar recorrido e ir directo a los libros"
+            class="mt-3 px-2.5 py-1 rounded-full text-[10px] uppercase tracking-[0.2em] text-[#9A8F82] hover:text-[#F4EFE6] bg-black/40 border border-white/10 transition cursor-pointer"
+          >
+            Acervo ↓
+          </button>
+        </aside>
+
+        <!-- PARADA 01 / 05 • EL UMBRAL DE PIEDRA -->
+        <div id="stop-0" class="spatial-stop is-current" style="opacity: 1; transform: translate3d(0,0,0);">
+          <p class="font-mono-num text-[10px] tracking-[0.24em] text-[#B6ABA0]/80 uppercase">
+            01 / 05 &nbsp;•&nbsp; EL UMBRAL DE PIEDRA
+          </p>
+          <p class="text-[10px] tracking-[0.22em] text-[#D86928] font-semibold uppercase mt-2">
+            BIBLIOTECA VIRTUAL EDITORIAL
+          </p>
+          <h1 class="spatial-headline font-editorial text-4xl sm:text-6xl font-medium text-[#F4EFE6] leading-[1.03] mt-2.5">
+            Donde cada PDF cobra alma de edición impresa
+          </h1>
+          <p class="text-sm sm:text-[15px] text-[#B6ABA0] leading-relaxed mt-3.5 max-w-md">
+            Un santuario digital concebido para maquetar tratados pesados sin esperas, cuidar el reposo de la vista y escuchar cada obra iluminada renglón por renglón.
+          </p>
+          <div class="mt-6 flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onclick="toggleAutoTour()"
+              class="px-5 py-2.5 rounded-full bg-[#D86928] hover:bg-[#E57838] text-white text-xs font-semibold transition shadow-xl shadow-[#D86928]/30 cursor-pointer"
+            >
+              <span id="autotour-btn-label">▶ Modo Película</span>
+            </button>
+            <button
+              type="button"
+              onclick="scrollToSection('atril-vivo')"
+              class="px-4 py-2.5 rounded-full bg-white/[0.08] hover:bg-white/[0.15] border border-white/15 backdrop-blur-md text-[#F4EFE6] text-xs font-medium transition cursor-pointer"
+            >
+              Probar Atril en Vivo ↓
+            </button>
+            <button
+              type="button"
+              onclick="openFullscreenReader(1, 0, true)"
+              class="px-3.5 py-2.5 text-xs font-medium text-[#E5A962] hover:underline cursor-pointer"
+            >
+              Escuchar capítulo ↗
+            </button>
+          </div>
+        </div>
+
+        <!-- PARADA 02 / 05 • LA GALERÍA DE VOLÚMENES -->
+        <div id="stop-1" class="spatial-stop">
+          <p class="font-mono-num text-[10px] tracking-[0.24em] text-[#B6ABA0]/80 uppercase">
+            02 / 05 &nbsp;•&nbsp; LA GALERÍA DE VOLÚMENES
+          </p>
+          <p class="text-[10px] tracking-[0.22em] text-[#D86928] font-semibold uppercase mt-2">
+            INGESTA POR FRAGMENTOS
+          </p>
+          <h2 class="spatial-headline font-editorial text-4xl sm:text-5xl font-medium text-[#F4EFE6] leading-[1.05] mt-2">
+            Sabes que abrirá al instante aunque pese cientos de megas
+          </h2>
+          <p class="text-sm text-[#B6ABA0] leading-relaxed mt-3 max-w-md">
+            Dividimos cada PDF ilustrado en bloques paralelos y extraemos su estructura editorial antes de que termines de soltar el archivo.
+          </p>
+
+          <!-- Cifras monumentales en Serif (exacto al bloque 150 € / 250 € / +100 € del video) -->
+          <div class="mt-5 flex flex-wrap items-baseline gap-7 sm:gap-9">
+            <div>
+              <span class="font-editorial text-3xl sm:text-4xl text-[#F4EFE6]">500 MB</span>
+              <span class="block text-[10px] uppercase tracking-[0.18em] text-[#857B70] mt-0.5">Carga sin cortes</span>
+            </div>
+            <div>
+              <span class="font-editorial text-3xl sm:text-4xl text-[#F4EFE6]">20 Bloques</span>
+              <span class="block text-[10px] uppercase tracking-[0.18em] text-[#857B70] mt-0.5">En paralelo</span>
+            </div>
+            <div>
+              <span class="font-editorial text-3xl sm:text-4xl text-[#E5A962]">0.0 s</span>
+              <span class="block text-[10px] uppercase tracking-[0.18em] text-[#857B70] mt-0.5">Latencia al abrir</span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onclick="openUploadModal()"
+            class="mt-5 inline-flex items-center gap-1.5 text-xs font-medium text-[#F4EFE6] border-b border-[#D86928] pb-0.5 hover:text-[#E5A962] transition cursor-pointer"
+          >
+            Simular ingesta de un volumen de 285 MB ↗
+          </button>
+        </div>
+
+        <!-- PARADA 03 / 05 • LA MESA DE MAQUETACIÓN -->
+        <div id="stop-2" class="spatial-stop">
+          <p class="font-mono-num text-[10px] tracking-[0.24em] text-[#B6ABA0]/80 uppercase">
+            03 / 05 &nbsp;•&nbsp; LA MESA REDONDA
+          </p>
+          <p class="text-[10px] tracking-[0.22em] text-[#D86928] font-semibold uppercase mt-2">
+            PIELES LITERARIAS EN VIVO
+          </p>
+          <h2 class="spatial-headline font-editorial text-4xl sm:text-5xl font-medium text-[#F4EFE6] leading-[1.05] mt-2">
+            Sabes cómo descansa tu vista antes de empezar
+          </h2>
+          <p class="text-sm text-[#B6ABA0] leading-relaxed mt-3 max-w-md">
+            Cuatro papeles calibrados con tipografía Cormorant, letra capitular y márgenes áureos. Tocá una piel para templar la luz de la sala:
+          </p>
+
+          <div class="mt-5 flex flex-wrap gap-2">
+            <button type="button" data-stop-skin="marfil" onclick="previewWalkthroughMood('marfil')" class="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#D86928] text-white transition cursor-pointer">
+              Marfil Clásico
+            </button>
+            <button type="button" data-stop-skin="sepia" onclick="previewWalkthroughMood('sepia')" class="px-3.5 py-1.5 rounded-full text-xs font-medium bg-white/10 hover:bg-white/20 text-[#F4EFE6] border border-white/15 transition cursor-pointer">
+              Sepia Pergamino
+            </button>
+            <button type="button" data-stop-skin="nocturna" onclick="previewWalkthroughMood('nocturna')" class="px-3.5 py-1.5 rounded-full text-xs font-medium bg-white/10 hover:bg-white/20 text-[#F4EFE6] border border-white/15 transition cursor-pointer">
+              Tinta Nocturna
+            </button>
+            <button type="button" data-stop-skin="bosque" onclick="previewWalkthroughMood('bosque')" class="px-3.5 py-1.5 rounded-full text-xs font-medium bg-white/10 hover:bg-white/20 text-[#F4EFE6] border border-white/15 transition cursor-pointer">
+              Bosque Botánico
+            </button>
+          </div>
+        </div>
+
+        <!-- PARADA 04 / 05 • EL ATRIL ACÚSTICO -->
+        <div id="stop-3" class="spatial-stop">
+          <p class="font-mono-num text-[10px] tracking-[0.24em] text-[#B6ABA0]/80 uppercase">
+            04 / 05 &nbsp;•&nbsp; EL ATRIL ACÚSTICO
+          </p>
+          <p class="text-[10px] tracking-[0.22em] text-[#D86928] font-semibold uppercase mt-2">
+            FOCO ÓPTICO RENGLÓN POR RENGLÓN
+          </p>
+          <h2 class="spatial-headline font-editorial text-4xl sm:text-5xl font-medium text-[#F4EFE6] leading-[1.05] mt-2">
+            Una luz ámbar guía la voz por cada oración
+          </h2>
+          <p class="text-sm text-[#B6ABA0] leading-relaxed mt-3 max-w-md">
+            Mientras escuchás la narración, el renglón presente resplandece con nitidez y el resto de la página se difumina en silencio para eliminar el cansancio.
+          </p>
+
+          <div class="mt-5 flex flex-wrap items-baseline gap-7">
+            <div>
+              <span class="font-editorial text-3xl sm:text-4xl text-[#F4EFE6]">1 Renglón</span>
+              <span class="block text-[10px] uppercase tracking-[0.18em] text-[#857B70] mt-0.5">En foco nítido</span>
+            </div>
+            <div>
+              <span class="font-editorial text-3xl sm:text-4xl text-[#F4EFE6]">0.85x–1.5x</span>
+              <span class="block text-[10px] uppercase tracking-[0.18em] text-[#857B70] mt-0.5">Cadencia natural</span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onclick="loadBookIntoStage(1, true)"
+            class="mt-5 inline-flex items-center gap-1.5 text-xs font-medium text-[#F4EFE6] border-b border-[#D86928] pb-0.5 hover:text-[#E5A962] transition cursor-pointer"
+          >
+            Encender el Atril Sonoro ahora ↓
+          </button>
+        </div>
+
+        <!-- PARADA 05 / 05 • EL SANCTUARIO PRIVADO -->
+        <div id="stop-4" class="spatial-stop">
+          <p class="font-mono-num text-[10px] tracking-[0.24em] text-[#B6ABA0]/80 uppercase">
+            05 / 05 &nbsp;•&nbsp; EL SANCTUARIO PRIVADO
+          </p>
+          <p class="text-[10px] tracking-[0.22em] text-[#D86928] font-semibold uppercase mt-2">
+            PERMISOS POR ROL EN UN GESTO
+          </p>
+          <h2 class="spatial-headline font-editorial text-4xl sm:text-5xl font-medium text-[#F4EFE6] leading-[1.05] mt-2">
+            Tu biblioteca privada, lista para habitarse
+          </h2>
+          <p class="text-sm text-[#B6ABA0] leading-relaxed mt-3 max-w-md">
+            Ingresá directo con un clic para probar la vista de Administrador o la experiencia limpia de Lector, o seguí bajando para explorar las obras.
+          </p>
+
+          <div class="mt-6 flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onclick="quickEnterWorkspace('admin')"
+              class="px-5 py-2.5 rounded-full bg-[#D86928] hover:bg-[#E57838] text-white text-xs font-semibold transition shadow-lg shadow-[#D86928]/25 cursor-pointer"
+            >
+              Entrar como Admin
+            </button>
+            <button
+              type="button"
+              onclick="quickEnterWorkspace('lector')"
+              class="px-5 py-2.5 rounded-full bg-[#F4EFE6] hover:bg-white text-[#100D0A] text-xs font-semibold transition cursor-pointer"
+            >
+              Entrar como Lector
+            </button>
+            <button
+              type="button"
+              onclick="switchMainView('login')"
+              class="px-3.5 py-2 text-xs text-[#B6ABA0] hover:text-[#F4EFE6] underline cursor-pointer"
+            >
+              Ver /login
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         SECCIÓN 2: NUESTRA FILOSOFÍA (CON RELIEVE CIRCULAR ARQUITECTÓNICO)
+         Eco directo del relieve espiral tallado en el muro de yeso de la Escena 4
+         =================================================================== -->
+    <section id="filosofia" class="relative py-28 sm:py-36 px-6 overflow-hidden border-t border-white/[0.06]">
+      <!-- Anillos concéntricos sutiles estilo Arko -->
+      <svg class="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[680px] h-[680px] opacity-[0.07]" viewBox="0 0 600 600" fill="none">
+        <circle cx="300" cy="300" r="70" stroke="#F4EFE6" stroke-width="1" />
+        <circle cx="300" cy="300" r="125" stroke="#F4EFE6" stroke-width="1" />
+        <circle cx="300" cy="300" r="180" stroke="#F4EFE6" stroke-width="1" />
+        <circle cx="300" cy="300" r="235" stroke="#F4EFE6" stroke-width="1" />
+        <circle cx="300" cy="300" r="290" stroke="#D86928" stroke-width="1" />
+      </svg>
+
+      <div class="relative z-10 max-w-4xl mx-auto text-center">
+        <p class="text-[11px] uppercase tracking-[0.26em] text-[#D86928] font-semibold mb-6">
+          NUESTRA FILOSOFÍA EDITORIAL
+        </p>
+        <p id="manifesto-text" class="font-editorial text-3xl sm:text-5xl md:text-6xl font-normal leading-[1.16]">
+          Un libro digital no debería abrirse como un trámite frío, sino habitarse bajo una lámpara cálida, con buen papel, silencio, y una voz que acompañe cada idea como una obra de arte.
+        </p>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         SECCIÓN 3: ACERVO CURADO (#acervo — CARTA EDITORIAL + CUBIERTAS 3D)
+         =================================================================== -->
+    <section id="acervo" class="relative py-20 sm:py-28 px-5 sm:px-10 max-w-6xl mx-auto">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
+        <div>
+          <p class="text-[11px] uppercase tracking-[0.24em] text-[#D86928] font-semibold">
+            ACERVO CURADO &nbsp;·&nbsp; <span id="landing-book-count">6</span> VOLÚMENES
+          </p>
+          <h2 class="font-editorial text-4xl sm:text-6xl font-medium text-[#F4EFE6] mt-2 leading-[1.04]">
+            Lo que aguarda en la mesa
+          </h2>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <!-- Selector de vista: Lista Editorial Arko vs Cubiertas 3D -->
+          <div class="p-1 rounded-full bg-white/[0.04] border border-white/10 flex items-center">
+            <button type="button" data-view-mode="carta" onclick="setCatalogViewMode('carta')" class="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#F4EFE6] text-[#100D0A] transition cursor-pointer">
+              Carta Editorial
+            </button>
+            <button type="button" data-view-mode="cubiertas" onclick="setCatalogViewMode('cubiertas')" class="px-3.5 py-1.5 rounded-full text-xs font-medium text-[#B6ABA0] hover:text-[#F4EFE6] transition cursor-pointer">
+              Cubiertas 3D
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onclick="quickEnterWorkspace(state.role); switchWorkspaceTab('catalogo');"
+            class="text-xs font-medium text-[#E5A962] hover:underline cursor-pointer"
+          >
+            Ver biblioteca interna completa ↗
+          </button>
+        </div>
+      </div>
+
+      <!-- Barra de búsqueda, orden y disciplinas sin recargar ni abrumar -->
+      <div class="mb-8 space-y-4">
+        <div class="flex flex-col sm:flex-row gap-3">
+          <div class="relative flex-1">
+            <svg class="w-4 h-4 text-[#857B70] absolute left-4 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+            </svg>
+            <input
+              id="landing-search"
+              type="text"
+              oninput="renderLandingCatalog()"
+              placeholder="Buscar por título, autor o temática..."
+              class="w-full pl-11 pr-4 py-2.5 rounded-full bg-white/[0.04] border border-white/10 text-sm text-[#F4EFE6] placeholder-[#857B70] focus:outline-none focus:border-[#D86928] transition"
+            />
+          </div>
+
+          <div class="flex items-center gap-2">
+            <select
+              id="landing-sort"
+              onchange="renderLandingCatalog()"
+              class="px-4 py-2.5 rounded-full bg-[#16120E] border border-white/10 text-xs text-[#F4EFE6] focus:outline-none focus:border-[#D86928] cursor-pointer"
+            >
+              <option value="recent">Más recientes</option>
+              <option value="reads">Más escuchados</option>
+              <option value="title">Título (A – Z)</option>
+              <option value="pages">Mayor extensión</option>
+            </select>
+
+            <button
+              type="button"
+              onclick="openUploadModal()"
+              class="admin-only-trigger px-4 py-2.5 rounded-full bg-[#D86928] hover:bg-[#E57838] text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+            >
+              + Subir PDF
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <div id="landing-category-pills" class="flex flex-wrap items-center gap-2"></div>
+          <button
+            type="button"
+            onclick="openNewCategoryModal()"
+            class="admin-only-trigger px-3.5 py-1.5 rounded-full text-xs font-medium border border-dashed border-[#E5A962]/45 text-[#E5A962] hover:bg-[#E5A962]/10 transition cursor-pointer"
+          >
+            + Nueva disciplina
+          </button>
+        </div>
+      </div>
+
+      <!-- Contenedor dinámico (Carta Editorial Arko o Grilla 3D) -->
+      <div id="landing-catalog-container"></div>
+
+      <div id="landing-catalog-empty" class="hidden py-16 text-center rounded-3xl bg-[#16120E] border border-white/10">
+        <p class="font-editorial text-3xl text-[#F4EFE6]">Ningún volumen coincide con tu búsqueda</p>
+        <button type="button" onclick="resetLandingFilters()" class="mt-4 px-5 py-2 rounded-full bg-[#D86928] text-white text-xs font-semibold cursor-pointer">
+          Restablecer acervo
+        </button>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         SECCIÓN 4: EL ATRIL INTERACTIVO EN VIVO (#atril-vivo)
+         Probá las 4 pieles y el Audiolibro con Foco Óptico directamente aquí
+         =================================================================== -->
+    <section id="atril-vivo" class="relative py-20 sm:py-28 px-4 sm:px-8 border-t border-white/[0.07] bg-gradient-to-b from-[#13100C] to-[#100D0A]">
+      <div class="max-w-5xl mx-auto">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
+          <div>
+            <p class="text-[11px] uppercase tracking-[0.24em] text-[#D86928] font-semibold">
+              DEMOSTRACIÓN INTERACTIVA EN VIVO
+            </p>
+            <h2 class="font-editorial text-4xl sm:text-6xl font-medium text-[#F4EFE6] mt-2 leading-[1.04]">
+              El Atril de Luz y Voz
+            </h2>
+            <p class="text-sm text-[#B6ABA0] mt-2 max-w-xl">
+              Tocá cualquier renglón o pulsá <strong class="text-[#F4EFE6] font-medium">Escuchar</strong>: la oración activa se ilumina mientras el resto se difumina suavemente. Cambiá de papel en tiempo real.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onclick="expandStageToFullscreen()"
+            class="self-start md:self-auto px-4 py-2.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-xs font-semibold text-[#F4EFE6] transition flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <span>Abrir en Pantalla Completa</span>
+            <span>⤢</span>
+          </button>
+        </div>
+
+        <!-- Selector rápido de obra + controles de piel editorial -->
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
+          <div id="stage-book-selector" class="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1"></div>
+
+          <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+            <!-- 4 Pieles Literarias -->
+            <div class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#181410] border border-white/10">
+              <span class="text-[10px] uppercase tracking-wider text-[#857B70] mr-1">Piel:</span>
+              <button type="button" data-stage-skin="marfil" onclick="setStageSkin('marfil')" title="Marfil Clásico" class="w-5 h-5 rounded-full bg-[#FAF6EE] border border-stone-400 transition cursor-pointer"></button>
+              <button type="button" data-stage-skin="sepia" onclick="setStageSkin('sepia')" title="Sepia Pergamino" class="w-5 h-5 rounded-full bg-[#F1E5CE] border border-amber-700 transition cursor-pointer"></button>
+              <button type="button" data-stage-skin="nocturna" onclick="setStageSkin('nocturna')" title="Tinta Nocturna" class="w-5 h-5 rounded-full bg-[#191511] border border-[#D86928] transition cursor-pointer"></button>
+              <button type="button" data-stage-skin="bosque" onclick="setStageSkin('bosque')" title="Bosque Botánico" class="w-5 h-5 rounded-full bg-[#14201A] border border-[#D6AE58] transition cursor-pointer"></button>
+            </div>
+
+            <!-- Escala tipográfica -->
+            <div class="flex items-center rounded-full bg-[#181410] border border-white/10 overflow-hidden text-xs text-[#F4EFE6]">
+              <button type="button" onclick="changeStageFont(-2)" class="px-3 py-1.5 hover:bg-white/10 cursor-pointer">A-</button>
+              <span class="w-px h-3.5 bg-white/10"></span>
+              <button type="button" onclick="changeStageFont(2)" class="px-3 py-1.5 hover:bg-white/10 cursor-pointer">A+</button>
+            </div>
+
+            <button type="button" id="stage-focus-btn" onclick="toggleStageFocus()" class="px-3 py-1.5 rounded-full text-[11px] font-semibold bg-[#D86928] text-white cursor-pointer">
+              Foco Óptico: ON
+            </button>
+          </div>
+        </div>
+
+        <!-- Pliego Editorial en Vivo -->
+        <div id="stage-sheet-wrapper" class="skin-marfil literary-sheet rounded-[2rem] px-6 sm:px-14 py-10 sm:py-14 shadow-2xl">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-7 mb-8 border-b" style="border-color: var(--paper-border);">
+            <div>
+              <p id="stage-chapter" class="text-[10px] uppercase tracking-[0.26em] font-semibold" style="color: var(--paper-accent);"></p>
+              <h3 id="stage-title" class="font-editorial text-3xl sm:text-4xl font-semibold mt-1"></h3>
+            </div>
+            <p id="stage-author" class="font-editorial italic text-base sm:text-right" style="color: var(--paper-muted);"></p>
+          </div>
+
+          <div id="stage-lines-container" class="font-editorial leading-[1.82] space-y-2 optical-focus-active" style="font-size: 22px;"></div>
+        </div>
+
+        <!-- Consola Acústica Integrada bajo el Pliego -->
+        <div class="mt-5 arko-pill rounded-full px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div id="stage-eq" class="flex items-end gap-1 h-4 is-paused">
+              <span class="acoustic-bar"></span>
+              <span class="acoustic-bar"></span>
+              <span class="acoustic-bar"></span>
+              <span class="acoustic-bar"></span>
+            </div>
+            <div>
+              <p class="text-xs font-semibold text-[#F4EFE6]">Narrador Sincronizado</p>
+              <p id="stage-line-counter" class="font-mono-num text-[10px] text-[#E5A962]">Renglón 01 / 06</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="stepAudioLine('stage', -1)" class="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/15 text-[#F4EFE6] flex items-center justify-center cursor-pointer" title="Renglón anterior">‹</button>
+            <button type="button" id="stage-play-btn" onclick="toggleAudioPlayback('stage')" class="px-5 py-2 rounded-full bg-[#D86928] hover:bg-[#E57838] text-white text-xs font-semibold transition shadow-lg shadow-[#D86928]/25 cursor-pointer">
+              ▶ Escuchar
+            </button>
+            <button type="button" onclick="stepAudioLine('stage', 1)" class="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/15 text-[#F4EFE6] flex items-center justify-center cursor-pointer" title="Siguiente renglón">›</button>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="cycleAudioSpeed()" class="speed-chip px-3 py-1 rounded-full bg-white/[0.06] hover:bg-white/15 text-[11px] font-mono-num text-[#E5A962] cursor-pointer">
+              1x
+            </button>
+            <button type="button" onclick="toggleVoiceMode()" class="voice-chip px-3 py-1 rounded-full bg-white/[0.06] hover:bg-white/15 text-[11px] text-[#B6ABA0] cursor-pointer">
+              Voz: ON
+            </button>
+            <button type="button" onclick="toggleRoomAmbience()" class="px-3 py-1 rounded-full bg-white/[0.06] hover:bg-white/15 text-[11px] text-[#B6ABA0] flex items-center gap-1.5 cursor-pointer">
+              <span class="ambience-dot w-1.5 h-1.5 rounded-full bg-white/35"></span>
+              <span class="ambience-btn-label">Sala</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         SECCIÓN 5: CRÍTICA & INGENIERÍA EDITORIAL (#experiencias — ESTILO ARKO #prensa)
+         =================================================================== -->
+    <section id="experiencias" class="py-24 sm:py-32 px-6 border-t border-white/[0.07]">
+      <div class="max-w-5xl mx-auto">
+        <!-- Pull-Quote Editorial estilo Arko Prensa -->
+        <div class="text-center max-w-3xl mx-auto mb-24">
+          <p class="font-editorial italic text-3xl sm:text-5xl text-[#F4EFE6] leading-[1.16]">
+            «LUMEN logra que un tratado académico de trescientos megabytes se sienta tan íntimo y silencioso como abrir una primera edición bajo luz de vela.»
+          </p>
+          <p class="text-xs uppercase tracking-[0.22em] text-[#857B70] mt-5">
+            Cuadernos de Diseño &amp; Tipografía · Barcelona
+          </p>
+        </div>
+
+        <!-- 3 Pilares Arquitectónicos con escenas reales del santuario -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-7">
+          <div class="rounded-3xl bg-[#16120E] border border-white/[0.08] overflow-hidden flex flex-col justify-between">
+            <div class="aspect-[16/10] overflow-hidden relative">
+              <img data-scene-img="1" alt="Galería de volúmenes" class="w-full h-full object-cover hover:scale-105 transition duration-700" />
+              <div class="absolute inset-0 bg-gradient-to-t from-[#16120E] via-transparent to-transparent"></div>
+            </div>
+            <div class="p-6">
+              <p class="text-[10px] uppercase tracking-[0.22em] text-[#D86928] font-semibold">01 · INGESTA CHUNKED</p>
+              <h3 class="font-editorial text-3xl text-[#F4EFE6] mt-1">PDFs colosales sin espera</h3>
+              <p class="text-xs text-[#B6ABA0] leading-relaxed mt-2">
+                Carga fraccionada en 20 bloques con vista previa instantánea del pliego antes de publicar en el catálogo.
+              </p>
+              <button type="button" onclick="openUploadModal()" class="mt-4 text-xs font-semibold text-[#E5A962] hover:underline cursor-pointer">
+                Probar simulador de 285 MB ↗
+              </button>
+            </div>
+          </div>
+
+          <div class="rounded-3xl bg-[#16120E] border border-white/[0.08] overflow-hidden flex flex-col justify-between">
+            <div class="aspect-[16/10] overflow-hidden relative">
+              <img data-scene-img="2" alt="Mesa de maquetación" class="w-full h-full object-cover hover:scale-105 transition duration-700" />
+              <div class="absolute inset-0 bg-gradient-to-t from-[#16120E] via-transparent to-transparent"></div>
+            </div>
+            <div class="p-6">
+              <p class="text-[10px] uppercase tracking-[0.22em] text-[#D86928] font-semibold">02 · CUATRO PIELES</p>
+              <h3 class="font-editorial text-3xl text-[#F4EFE6] mt-1">Reposo óptico calibrado</h3>
+              <p class="text-xs text-[#B6ABA0] leading-relaxed mt-2">
+                Marfil Clásico, Sepia Pergamino, Tinta Nocturna y Bosque Botánico adaptan contraste y temperatura al instante.
+              </p>
+              <button type="button" onclick="openFullscreenReader(3, 0, false)" class="mt-4 text-xs font-semibold text-[#E5A962] hover:underline cursor-pointer">
+                Inspeccionar pliego editorial ↗
+              </button>
+            </div>
+          </div>
+
+          <div class="rounded-3xl bg-[#16120E] border border-white/[0.08] overflow-hidden flex flex-col justify-between">
+            <div class="aspect-[16/10] overflow-hidden relative">
+              <img data-scene-img="3" alt="Atril acústico" class="w-full h-full object-cover hover:scale-105 transition duration-700" />
+              <div class="absolute inset-0 bg-gradient-to-t from-[#16120E] via-transparent to-transparent"></div>
+            </div>
+            <div class="p-6">
+              <p class="text-[10px] uppercase tracking-[0.22em] text-[#D86928] font-semibold">03 · ROLES Y GOBIERNO</p>
+              <h3 class="font-editorial text-3xl text-[#F4EFE6] mt-1">Administrador y Lector</h3>
+              <p class="text-xs text-[#B6ABA0] leading-relaxed mt-2">
+                Panel interno con métricas de almacenamiento, control de disciplinas, usuarios activos y retome exacto de renglón.
+              </p>
+              <button type="button" onclick="quickEnterWorkspace('admin')" class="mt-4 text-xs font-semibold text-[#E5A962] hover:underline cursor-pointer">
+                Explorar espacio interno ↗
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         SECCIÓN 6: ASIMÉTRICA 2 COLUMNAS — ANTES DE ENTRAR (#preguntas)
+         Composición idéntica al bloque final de Arko en el video
+         =================================================================== -->
+    <section id="preguntas" class="py-20 sm:py-28 px-5 sm:px-10 border-t border-white/[0.07]">
+      <div class="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
+        <div class="lg:col-span-5 lg:sticky lg:top-28 space-y-5">
+          <p class="text-[11px] uppercase tracking-[0.24em] text-[#D86928] font-semibold">
+            ARQUITECTURA Y DETALLES
+          </p>
+          <h2 class="font-editorial text-4xl sm:text-6xl font-medium text-[#F4EFE6] leading-[1.04]">
+            Antes de habitar tu biblioteca
+          </h2>
+          <p class="text-sm text-[#B6ABA0] leading-relaxed">
+            Todo en LUMEN está resuelto sin menús laberínticos ni esperas innecesarias. Podés probar cada módulo directamente desde aquí.
+          </p>
+          <div class="pt-2 flex flex-wrap gap-3">
+            <button
+              type="button"
+              onclick="quickEnterWorkspace('admin')"
+              class="px-5 py-2.5 rounded-full bg-[#D86928] hover:bg-[#E57838] text-white text-xs font-semibold transition cursor-pointer"
+            >
+              Abrir Panel Interno
+            </button>
+            <button
+              type="button"
+              onclick="openUploadModal()"
+              class="px-5 py-2.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-[#F4EFE6] text-xs font-medium transition cursor-pointer"
+            >
+              + Cargar PDF Pesado
+            </button>
+          </div>
+        </div>
+
+        <div id="faq-accordion-list" class="lg:col-span-7 border-t border-white/[0.11]"></div>
+      </div>
+    </section>
+
+    <!-- Footer Minimalista Arquitectónico -->
+    <footer class="border-t border-white/[0.08] py-12 px-6 sm:px-10 bg-[#0D0A08]">
+      <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6 text-xs text-[#857B70]">
+        <div class="flex items-center gap-3">
+          <span class="text-[#F4EFE6] font-semibold tracking-[0.28em]">LUMEN</span>
+          <span>·</span>
+          <span>Santuario Editorial &amp; Audiolibro Óptico</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-5">
+          <button type="button" onclick="jumpToSpatialStop(0)" class="hover:text-[#F4EFE6] cursor-pointer">Recorrido</button>
+          <button type="button" onclick="openUploadModal()" class="hover:text-[#F4EFE6] cursor-pointer">Subir PDF</button>
+          <button type="button" onclick="switchMainView('login')" class="hover:text-[#F4EFE6] cursor-pointer">Login</button>
+          <button type="button" onclick="quickEnterWorkspace(state.role)" class="text-[#E5A962] font-semibold hover:underline cursor-pointer">Mi Biblioteca ↗</button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- =====================================================================
+       VISTA 2: ACCESO DIVIDIDO EDITORIAL (/login)
+       ===================================================================== -->
+  <div id="view-login" class="hidden min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-[#100D0A] text-[#F4EFE6]">
+    <div class="hidden lg:flex lg:col-span-6 relative overflow-hidden p-12 flex-col justify-between">
+      <img data-scene-img="4" alt="Santuario nocturno LUMEN" class="absolute inset-0 w-full h-full object-cover" />
+      <div class="absolute inset-0 bg-gradient-to-t from-[#100D0A] via-[#100D0A]/45 to-[#100D0A]/60"></div>
+
+      <button type="button" onclick="switchMainView('landing')" class="relative z-10 flex items-center gap-2.5 cursor-pointer w-fit">
+        <span class="w-2.5 h-2.5 rounded-full bg-[#D86928]"></span>
+        <span class="text-sm font-semibold tracking-[0.28em]">LUMEN</span>
+      </button>
+
+      <div class="relative z-10 max-w-md">
+        <p class="font-editorial italic text-4xl leading-snug text-[#F4EFE6]">
+          «Ordenar una biblioteca es ejercer, de manera callada y modesta, el arte de la crítica.»
+        </p>
+        <p class="text-[11px] uppercase tracking-[0.24em] text-[#E5A962] mt-4">Santuario Privado · Acceso por Rol</p>
+      </div>
+    </div>
+
+    <div class="lg:col-span-6 flex flex-col justify-between p-6 sm:p-12 lg:p-16 bg-[#13100C]">
+      <div>
+        <button type="button" onclick="switchMainView('landing')" class="text-xs text-[#B6ABA0] hover:text-[#F4EFE6] transition cursor-pointer">
+          ← Volver al recorrido arquitectónico
+        </button>
+      </div>
+
+      <div class="w-full max-w-md mx-auto my-10">
+        <p class="text-[11px] uppercase tracking-[0.24em] text-[#D86928] font-semibold">PUERTA DE ACCESO</p>
+        <h1 class="font-editorial text-5xl font-medium mt-2">Entrar al Santuario</h1>
+        <p class="text-sm text-[#B6ABA0] mt-2">Ingresá tus credenciales o utilizá el acceso instantáneo de demostración en un clic.</p>
+
+        <form onsubmit="submitLoginForm(event)" class="mt-8 space-y-4" novalidate>
+          <div>
+            <label for="login-email" class="block text-xs font-medium text-[#B6ABA0] mb-1.5">Correo institucional o personal</label>
+            <input id="login-email" type="email" placeholder="laura@lumen.editorial" class="w-full px-4 py-3 rounded-xl bg-[#1B1611] border border-white/10 text-sm text-[#F4EFE6] focus:outline-none focus:border-[#D86928]" />
+            <p id="login-email-err" class="hidden text-xs text-[#E57838] mt-1">Ingresá un correo válido (ej. laura@lumen.editorial).</p>
+          </div>
+          <div>
+            <label for="login-pass" class="block text-xs font-medium text-[#B6ABA0] mb-1.5">Contraseña</label>
+            <input id="login-pass" type="password" placeholder="••••••••" class="w-full px-4 py-3 rounded-xl bg-[#1B1611] border border-white/10 text-sm text-[#F4EFE6] focus:outline-none focus:border-[#D86928]" />
+            <p id="login-pass-err" class="hidden text-xs text-[#E57838] mt-1">Ingresá al menos 4 caracteres.</p>
+          </div>
+          <button type="submit" class="w-full py-3.5 rounded-full bg-[#D86928] hover:bg-[#E57838] text-white text-xs font-semibold uppercase tracking-widest transition cursor-pointer">
+            Iniciar Sesión
+          </button>
+        </form>
+
+        <div class="mt-8 pt-6 border-t border-white/10">
+          <p class="text-[11px] uppercase tracking-[0.2em] text-[#857B70] text-center mb-3">Demostración inmediata (1 clic)</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button type="button" onclick="quickEnterWorkspace('admin')" class="px-4 py-3 rounded-xl bg-[#D86928]/15 hover:bg-[#D86928] border border-[#D86928]/40 text-xs font-semibold text-[#F4EFE6] transition cursor-pointer">
+              Laura Méndez · Admin
+            </button>
+            <button type="button" onclick="quickEnterWorkspace('lector')" class="px-4 py-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 text-xs font-semibold text-[#F4EFE6] transition cursor-pointer">
+              Pablo Ruiz · Lector
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <p class="text-[11px] text-[#857B70]">LUMEN · Biblioteca Virtual Editorial</p>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       VISTA 3: ESPACIO INTERNO COMPLETO (/biblioteca)
+       ===================================================================== -->
+  <div id="view-workspace" class="hidden min-h-screen bg-[#100D0A] text-[#F4EFE6] flex flex-col lg:flex-row">
+    <!-- Sidebar fijo en escritorio -->
+    <aside class="hidden lg:flex lg:w-64 lg:fixed lg:inset-y-0 lg:left-0 bg-[#15110D] border-r border-white/[0.08] p-6 flex-col justify-between z-30">
+      <div>
+        <button type="button" onclick="switchMainView('landing')" class="flex items-center gap-2.5 mb-8 cursor-pointer">
+          <span class="w-2.5 h-2.5 rounded-full bg-[#D86928]"></span>
+          <span class="text-sm font-semibold tracking-[0.28em]">LUMEN</span>
+        </button>
+
+        <nav id="ws-sidebar-nav" class="space-y-1.5"></nav>
+
+        <button
+          id="ws-upload-btn"
+          type="button"
+          onclick="openUploadModal()"
+          class="mt-4 w-full px-4 py-2.5 rounded-xl border border-dashed border-[#E5A962]/45 text-[#E5A962] hover:bg-[#E5A962]/10 text-xs font-semibold text-left transition cursor-pointer"
+        >
+          + Subir PDF Pesado
+        </button>
+      </div>
+
+      <div class="space-y-3 pt-5 border-t border-white/[0.08]">
+        <div class="p-3.5 rounded-2xl bg-[#1C1712] border border-white/[0.07]">
+          <p id="ws-user-name" class="text-xs font-semibold text-[#F4EFE6] truncate"></p>
+          <p id="ws-user-email" class="text-[11px] text-[#857B70] truncate"></p>
+          <div class="mt-2.5 flex items-center justify-between">
+            <span id="ws-role-pill" class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#D86928]/20 text-[#E78B52]"></span>
+            <button type="button" onclick="toggleGlobalRole()" class="text-[10px] text-[#E5A962] hover:underline cursor-pointer">
+              Cambiar rol
+            </button>
+          </div>
+        </div>
+
+        <button type="button" onclick="switchMainView('landing')" class="w-full px-3 py-2 rounded-xl text-xs text-[#B6ABA0] hover:bg-white/[0.05] hover:text-white text-left transition cursor-pointer">
+          ← Volver al Recorrido 3D
+        </button>
+      </div>
+    </aside>
+
+    <!-- Cabecera móvil del espacio interno -->
+    <header class="lg:hidden sticky top-0 z-30 bg-[#15110D]/95 backdrop-blur-md border-b border-white/10 px-4 py-3 space-y-2.5">
+      <div class="flex items-center justify-between">
+        <button type="button" onclick="switchMainView('landing')" class="text-xs font-semibold tracking-[0.25em] text-[#F4EFE6]">← LUMEN</button>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="toggleGlobalRole()" class="px-3 py-1 rounded-full bg-white/10 text-[11px]">
+            <span class="global-role-label">Rol: Admin</span>
+          </button>
+          <button type="button" onclick="openUploadModal()" class="admin-only-trigger px-3 py-1 rounded-full bg-[#D86928] text-white text-[11px] font-semibold">+ PDF</button>
+        </div>
+      </div>
+      <div id="ws-mobile-tabs" class="flex items-center gap-2 overflow-x-auto pb-1"></div>
+    </header>
+
+    <!-- Contenido principal -->
+    <main class="flex-1 lg:ml-64 p-5 sm:p-8 lg:p-12 max-w-6xl w-full mx-auto">
+      <!-- PESTAÑA INICIO -->
+      <section id="ws-tab-inicio" class="space-y-9">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <p class="text-[11px] uppercase tracking-[0.24em] text-[#D86928] font-semibold">SANTUARIO PERSONAL</p>
+            <h1 id="ws-greeting" class="font-editorial text-4xl sm:text-5xl font-medium mt-1">Buenas noches</h1>
+          </div>
+          <button type="button" onclick="openUploadModal()" class="admin-only-trigger px-5 py-2.5 rounded-full bg-[#D86928] hover:bg-[#E57838] text-white text-xs font-semibold transition cursor-pointer w-fit">
+            + Ingestar PDF Pesado
+          </button>
+        </div>
+
+        <!-- Continuar lectura -->
+        <div id="ws-continue-card" class="rounded-3xl bg-[#16120E] border border-white/[0.08] p-5 sm:p-7 grid grid-cols-1 md:grid-cols-12 gap-6 items-center"></div>
+
+        <!-- KPIs en Serif Monumental (solo Admin) -->
+        <div id="ws-admin-kpis" class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="p-5 rounded-2xl bg-[#16120E] border border-white/[0.08]">
+            <p class="text-[11px] uppercase tracking-wider text-[#857B70]">Volúmenes</p>
+            <p id="ws-kpi-books" class="font-editorial text-4xl text-[#F4EFE6] mt-1">6</p>
+          </div>
+          <div class="p-5 rounded-2xl bg-[#16120E] border border-white/[0.08]">
+            <p class="text-[11px] uppercase tracking-wider text-[#857B70]">Disciplinas</p>
+            <p id="ws-kpi-cats" class="font-editorial text-4xl text-[#F4EFE6] mt-1">6</p>
+          </div>
+          <div class="p-5 rounded-2xl bg-[#16120E] border border-white/[0.08]">
+            <p class="text-[11px] uppercase tracking-wider text-[#857B70]">Lectores Activos</p>
+            <p id="ws-kpi-users" class="font-editorial text-4xl text-[#F4EFE6] mt-1">3</p>
+          </div>
+          <div class="p-5 rounded-2xl bg-[#16120E] border border-white/[0.08]">
+            <p class="text-[11px] uppercase tracking-wider text-[#857B70]">Acervo PDF</p>
+            <p id="ws-kpi-storage" class="font-editorial text-4xl text-[#E5A962] mt-1">1.19 GB</p>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-5">
+            <h2 class="font-editorial text-3xl text-[#F4EFE6]">Ediciones Recientes</h2>
+            <button type="button" onclick="switchWorkspaceTab('catalogo')" class="text-xs text-[#E5A962] hover:underline cursor-pointer">Ver todas →</button>
+          </div>
+          <div id="ws-recent-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+        </div>
+      </section>
+
+      <!-- PESTAÑA CATÁLOGO -->
+      <section id="ws-tab-catalogo" class="hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <p class="text-[11px] uppercase tracking-[0.24em] text-[#D86928] font-semibold">BIBLIOTECA COMPLETA</p>
+            <h1 class="font-editorial text-4xl sm:text-5xl font-medium mt-1">Acervo de Ediciones</h1>
+          </div>
+          <div class="flex gap-2">
+            <input id="ws-search" type="text" oninput="renderWorkspaceCatalogo()" placeholder="Filtrar obras..." class="px-4 py-2 rounded-full bg-[#16120E] border border-white/10 text-xs text-[#F4EFE6] focus:outline-none focus:border-[#D86928]" />
+            <select id="ws-sort" onchange="renderWorkspaceCatalogo()" class="px-3.5 py-2 rounded-full bg-[#16120E] border border-white/10 text-xs text-[#F4EFE6]">
+              <option value="recent">Recientes</option>
+              <option value="title">Título A–Z</option>
+              <option value="reads">Más leídos</option>
+            </select>
+          </div>
+        </div>
+        <div id="ws-catalog-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+      </section>
+
+      <!-- PESTAÑA DISCIPLINAS -->
+      <section id="ws-tab-categorias" class="hidden space-y-6">
+        <div>
+          <p class="text-[11px] uppercase tracking-[0.24em] text-[#D86928] font-semibold">TAXONOMÍA EDITORIAL</p>
+          <h1 class="font-editorial text-4xl sm:text-5xl font-medium mt-1">Disciplinas del Acervo</h1>
+        </div>
+
+        <div id="ws-cat-create-bar" class="rounded-2xl bg-[#16120E] border border-white/10 p-4 flex flex-col sm:flex-row gap-3">
+          <input id="ws-new-cat-input" type="text" placeholder="Nueva disciplina (ej. Estética Sonora)" class="flex-1 px-4 py-2.5 rounded-xl bg-[#100D0A] border border-white/10 text-sm text-[#F4EFE6] focus:outline-none focus:border-[#D86928]" />
+          <button type="button" onclick="createWsCategory()" class="px-5 py-2.5 rounded-full bg-[#D86928] text-white text-xs font-semibold cursor-pointer">
+            + Añadir disciplina
+          </button>
+        </div>
+
+        <div id="ws-categories-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </section>
+
+      <!-- PESTAÑA USUARIOS (SOLO ADMIN) -->
+      <section id="ws-tab-usuarios" class="hidden space-y-6">
+        <div>
+          <p class="text-[11px] uppercase tracking-[0.24em] text-[#D86928] font-semibold">GOBIERNO DE ACCESOS</p>
+          <h1 class="font-editorial text-4xl sm:text-5xl font-medium mt-1">Usuarios y Permisos</h1>
+        </div>
+
+        <div class="rounded-3xl bg-[#16120E] border border-white/[0.08] overflow-x-auto">
+          <table class="w-full text-left border-collapse min-w-[580px] text-sm">
+            <thead>
+              <tr class="border-b border-white/10 text-[10px] uppercase tracking-[0.2em] text-[#857B70]">
+                <th class="py-4 px-5">Miembro</th>
+                <th class="py-4 px-5">Correo</th>
+                <th class="py-4 px-5">Rol</th>
+                <th class="py-4 px-5">Estado</th>
+                <th class="py-4 px-5 text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="ws-users-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- =====================================================================
+       MODAL ADMINISTRADOR: INGESTA DE PDF PESADO (285 MB EN 20 BLOQUES)
+       ===================================================================== -->
+  <div id="upload-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-[#16120E] border border-white/15 rounded-[2rem] w-full max-w-4xl max-h-[92vh] overflow-y-auto shadow-2xl text-[#F4EFE6]">
+      <div class="flex items-center justify-between px-6 sm:px-8 py-5 border-b border-white/10">
+        <div>
+          <p class="text-[10px] uppercase tracking-[0.24em] text-[#D86928] font-semibold">MÓDULO DE INGESTA FRACCIONADA</p>
+          <h3 class="font-editorial text-3xl text-[#F4EFE6]">Cargar PDF Pesado y Maquetar</h3>
+        </div>
+        <button type="button" onclick="closeUploadModal()" class="w-9 h-9 rounded-full bg-white/[0.06] hover:bg-white/15 text-[#B6ABA0] cursor-pointer">✕</button>
+      </div>
+
+      <div class="p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <!-- Izquierda: Dropzone por bloques + metadatos -->
+        <div class="space-y-5">
+          <div class="rounded-2xl border border-dashed border-white/20 bg-[#100D0A] p-5 text-center">
+            <input id="real-pdf-file" type="file" accept=".pdf" class="hidden" onchange="handleRealFileInput(event)" />
+            <p id="upload-file-title" class="text-sm font-medium text-[#F4EFE6]">
+              Arrastrá tu archivo PDF o simulá un volumen ilustrado de 285 MB
+            </p>
+            <p class="text-xs text-[#857B70] mt-1">Transmisión paralela en 20 chunks sin congelar la interfaz</p>
+
+            <div class="mt-4 flex flex-wrap justify-center gap-2">
+              <button type="button" onclick="document.getElementById('real-pdf-file').click()" class="px-4 py-2 rounded-full bg-white/[0.08] hover:bg-white/15 text-xs text-[#F4EFE6] cursor-pointer">
+                Seleccionar PDF local
+              </button>
+              <button type="button" onclick="triggerSimulatedHeavyPDF()" class="px-4 py-2 rounded-full bg-[#D86928] hover:bg-[#E57838] text-white text-xs font-semibold cursor-pointer">
+                Simular PDF de 285 MB
+              </button>
+            </div>
+
+            <!-- Matriz visual de 20 bloques -->
+            <div id="upload-chunk-panel" class="hidden mt-5 text-left bg-[#16120E] rounded-xl p-3.5 border border-white/10 space-y-2.5">
+              <div class="flex items-center justify-between text-[11px]">
+                <span id="upload-chunk-status" class="text-[#E5A962] font-medium">Iniciando transmisión...</span>
+                <span id="upload-chunk-pct" class="font-mono-num text-[#F4EFE6]">0%</span>
+              </div>
+              <div id="chunk-cells-grid" class="grid grid-cols-10 gap-1.5"></div>
+            </div>
+          </div>
+
+          <div class="space-y-3">
+            <div>
+              <label class="block text-xs text-[#B6ABA0] mb-1">Título de la edición</label>
+              <input id="upload-input-title" type="text" oninput="updateUploadLivePreview()" placeholder="Ej. Poética de la Luz Mediterránea" class="w-full px-4 py-2.5 rounded-xl bg-[#100D0A] border border-white/10 text-sm text-[#F4EFE6] focus:outline-none focus:border-[#D86928]" />
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs text-[#B6ABA0] mb-1">Autoría</label>
+                <input id="upload-input-author" type="text" oninput="updateUploadLivePreview()" placeholder="Ej. Valeria Montalvo" class="w-full px-4 py-2.5 rounded-xl bg-[#100D0A] border border-white/10 text-sm text-[#F4EFE6] focus:outline-none focus:border-[#D86928]" />
+              </div>
+              <div>
+                <label class="block text-xs text-[#B6ABA0] mb-1">Disciplina</label>
+                <select id="upload-cat-select" class="w-full px-4 py-2.5 rounded-xl bg-[#100D0A] border border-white/10 text-sm text-[#F4EFE6] focus:outline-none focus:border-[#D86928]"></select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Derecha: Selección de piel literaria + vista previa en tiempo real -->
+        <div class="flex flex-col justify-between space-y-5">
+          <div>
+            <label class="block text-xs text-[#B6ABA0] mb-2">Piel Literaria Predeterminada</label>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" data-upload-skin="marfil" onclick="setUploadSkin('marfil')" class="px-3 py-2.5 rounded-xl border text-left text-xs cursor-pointer">
+                <span class="block font-semibold">Marfil Clásico</span>
+                <span class="text-[10px] opacity-70">Algodón cálido · Terracota</span>
+              </button>
+              <button type="button" data-upload-skin="sepia" onclick="setUploadSkin('sepia')" class="px-3 py-2.5 rounded-xl border text-left text-xs cursor-pointer">
+                <span class="block font-semibold">Sepia Pergamino</span>
+                <span class="text-[10px] opacity-70">Tono archivo · Ámbar</span>
+              </button>
+              <button type="button" data-upload-skin="nocturna" onclick="setUploadSkin('nocturna')" class="px-3 py-2.5 rounded-xl border text-left text-xs cursor-pointer">
+                <span class="block font-semibold">Tinta Nocturna</span>
+                <span class="text-[10px] opacity-70">Expreso · Cobre</span>
+              </button>
+              <button type="button" data-upload-skin="bosque" onclick="setUploadSkin('bosque')" class="px-3 py-2.5 rounded-xl border text-left text-xs cursor-pointer">
+                <span class="block font-semibold">Bosque Botánico</span>
+                <span class="text-[10px] opacity-70">Verde musgo · Oro viejo</span>
+              </button>
+            </div>
+
+            <div class="mt-4">
+              <span class="text-[10px] uppercase tracking-[0.2em] text-[#857B70] block mb-2">Previsualización del pliego resultante</span>
+              <div id="upload-preview-sheet" class="skin-marfil literary-sheet rounded-2xl p-5 shadow-lg">
+                <p class="text-[9px] uppercase tracking-[0.24em] text-center font-semibold" style="color: var(--paper-accent);">CAPÍTULO I · EDICIÓN DIGITAL</p>
+                <h4 id="upload-prev-title" class="font-editorial text-2xl font-semibold text-center mt-1">Poética de la Luz Mediterránea</h4>
+                <p id="upload-prev-author" class="font-editorial italic text-xs text-center mb-3" style="color: var(--paper-muted);">Valeria Montalvo</p>
+                <p class="font-editorial text-sm leading-relaxed literary-dropcap">
+                  El papel digital honra siglos de oficio impresor para que la lectura prolongada sea un descanso y jamás una fatiga ocular.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-end gap-3 pt-3 border-t border-white/10">
+            <button type="button" onclick="closeUploadModal()" class="px-4 py-2 text-xs text-[#B6ABA0] hover:text-white cursor-pointer">Cancelar</button>
+            <button type="button" onclick="publishUploadedBook()" class="px-6 py-2.5 rounded-full bg-[#D86928] hover:bg-[#E57838] text-white text-xs font-semibold transition shadow-lg shadow-[#D86928]/25 cursor-pointer">
+              Publicar y Abrir Edición ↗
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL RÁPIDO NUEVA DISCIPLINA -->
+  <div id="category-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#16120E] border border-white/15 rounded-3xl w-full max-w-md p-6 text-[#F4EFE6] shadow-2xl">
+      <p class="text-[10px] uppercase tracking-[0.22em] text-[#D86928] font-semibold">TAXONOMÍA</p>
+      <h3 class="font-editorial text-3xl mt-1">Nueva Disciplina</h3>
+      <input id="quick-cat-input" type="text" placeholder="Ej. Poesía Contemporánea" class="mt-4 w-full px-4 py-2.5 rounded-xl bg-[#100D0A] border border-white/10 text-sm text-[#F4EFE6] focus:outline-none focus:border-[#D86928]" />
+      <div class="mt-5 flex justify-end gap-2">
+        <button type="button" onclick="closeNewCategoryModal()" class="px-4 py-2 text-xs text-[#B6ABA0] cursor-pointer">Cancelar</button>
+        <button type="button" onclick="confirmNewCategory()" class="px-5 py-2 rounded-full bg-[#D86928] text-white text-xs font-semibold cursor-pointer">Crear</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       LECTOR SANTUARIO A PANTALLA COMPLETA (/lector/[id])
+       Atajos: Espacio (Play/Pausa), ↑/↓ (Renglón), F (Foco), Esc (Cerrar)
+       ===================================================================== -->
+  <section id="fullscreen-reader" class="hidden fixed inset-0 z-50 overflow-y-auto skin-marfil transition-colors duration-500" style="background-color: var(--paper-outer); color: var(--paper-ink);">
+    <div class="fixed top-0 left-0 right-0 h-1 bg-black/10 z-50">
+      <div id="fs-top-progress" class="h-full bg-gradient-to-r from-[#D86928] to-[#E5A962] transition-all duration-300" style="width: 16%;"></div>
+    </div>
+
+    <!-- Cabecera flotante adaptable a la piel activa -->
+    <div class="sticky top-0 z-40 backdrop-blur-xl border-b px-4 sm:px-8 py-3" style="background-color: color-mix(in srgb, var(--paper-outer) 88%, transparent); border-color: var(--paper-border);">
+      <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            onclick="closeFullscreenReader()"
+            class="px-3.5 py-1.5 rounded-full border text-xs font-medium hover:opacity-75 transition cursor-pointer"
+            style="border-color: var(--paper-border); color: var(--paper-ink);"
+          >
+            ← Volver
+          </button>
+          <div class="truncate">
+            <p id="fs-header-title" class="font-editorial text-lg font-semibold truncate"></p>
+            <p id="fs-header-meta" class="text-[11px] truncate" style="color: var(--paper-muted);"></p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- 4 Pieles en vivo -->
+          <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full border" style="border-color: var(--paper-border);">
+            <button type="button" data-fs-skin="marfil" onclick="setReaderSkin('marfil')" title="Marfil Clásico" class="w-5 h-5 rounded-full bg-[#FAF6EE] border border-stone-400 transition cursor-pointer"></button>
+            <button type="button" data-fs-skin="sepia" onclick="setReaderSkin('sepia')" title="Sepia Pergamino" class="w-5 h-5 rounded-full bg-[#F1E5CE] border border-amber-700 transition cursor-pointer"></button>
+            <button type="button" data-fs-skin="nocturna" onclick="setReaderSkin('nocturna')" title="Tinta Nocturna" class="w-5 h-5 rounded-full bg-[#191511] border border-[#D86928] transition cursor-pointer"></button>
+            <button type="button" data-fs-skin="bosque" onclick="setReaderSkin('bosque')" title="Bosque Botánico" class="w-5 h-5 rounded-full bg-[#14201A] border border-[#D6AE58] transition cursor-pointer"></button>
+          </div>
+
+          <div class="flex items-center rounded-full border overflow-hidden text-xs" style="border-color: var(--paper-border);">
+            <button type="button" onclick="changeReaderFont(-2)" class="px-2.5 py-1 font-medium cursor-pointer">A-</button>
+            <span class="w-px h-3.5" style="background-color: var(--paper-border);"></span>
+            <button type="button" onclick="changeReaderFont(2)" class="px-2.5 py-1 font-medium cursor-pointer">A+</button>
+          </div>
+
+          <button
+            type="button"
+            id="fs-focus-btn"
+            onclick="toggleReaderFocus()"
+            class="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#D86928] text-white cursor-pointer"
+          >
+            Foco Óptico: ON
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Hoja del Libro -->
+    <div class="max-w-3xl mx-auto px-4 sm:px-6 pt-10 pb-44">
+      <article class="literary-sheet rounded-[2.2rem] px-6 sm:px-16 py-12 sm:py-16 shadow-2xl">
+        <div class="text-center pb-9 mb-10 border-b" style="border-color: var(--paper-border);">
+          <p id="fs-chapter" class="text-[11px] uppercase tracking-[0.28em] font-semibold" style="color: var(--paper-accent);"></p>
+          <h1 id="fs-title" class="font-editorial text-4xl sm:text-5xl font-semibold mt-3 leading-tight"></h1>
+          <p id="fs-author" class="font-editorial italic text-xl mt-2" style="color: var(--paper-muted);"></p>
+          <p class="text-[11px] mt-4 opacity-70" style="color: var(--paper-muted);">
+            Atajos: Espacio (Play/Pausa) · Flechas ↑/↓ (Renglón) · F (Foco) · Esc (Salir)
+          </p>
+        </div>
+
+        <div id="fs-lines-container" class="font-editorial leading-[1.86] space-y-2.5 optical-focus-active" style="font-size: 23px;"></div>
+      </article>
+    </div>
+
+    <!-- Consola Flotante Inferior de Audiolibro -->
+    <div class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 w-[94%] max-w-2xl">
+      <div class="arko-pill rounded-full px-5 sm:px-7 py-3.5 text-[#F4EFE6] flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div id="fs-eq" class="flex items-end gap-1 h-4 is-paused">
+            <span class="acoustic-bar"></span>
+            <span class="acoustic-bar"></span>
+            <span class="acoustic-bar"></span>
+            <span class="acoustic-bar"></span>
+          </div>
+          <div class="leading-tight">
+            <p class="text-xs font-semibold">Audiolibro Óptico</p>
+            <p id="fs-line-counter" class="font-mono-num text-[10px] text-[#E5A962]">Renglón 01 de 06</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="stepAudioLine('reader', -1)" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer">‹</button>
+          <button type="button" id="fs-play-btn" onclick="toggleAudioPlayback('reader')" class="px-5 py-2 rounded-full bg-[#D86928] hover:bg-[#E57838] text-white text-xs font-semibold transition shadow-lg shadow-[#D86928]/30 cursor-pointer">
+            ▶ Escuchar
+          </button>
+          <button type="button" onclick="stepAudioLine('reader', 1)" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer">›</button>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <button type="button" onclick="cycleAudioSpeed()" class="speed-chip px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-mono-num text-[#E5A962] cursor-pointer">1x</button>
+          <button type="button" onclick="toggleVoiceMode()" class="voice-chip px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs text-[#B6ABA0] cursor-pointer">Voz: ON</button>
+          <button type="button" onclick="toggleRoomAmbience()" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs text-[#B6ABA0] flex items-center gap-1.5 cursor-pointer">
+            <span class="ambience-dot w-1.5 h-1.5 rounded-full bg-white/35"></span>
+            <span class="ambience-btn-label">Sala</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Pila de notificaciones discretas (arriba a la derecha para jamás tapar la consola de audio) -->
+  <div id="toast-stack" class="fixed top-20 right-5 sm:right-8 z-[60] flex flex-col items-end gap-2 pointer-events-none"></div>
+
+  <!-- Escenas arquitectónicas en Base64 (0ms latencia + soporte WebGL tanto en localhost como en file://) -->
+  <script src="./assets/scenes-data.js"></script>
+  <script src="./webgl-stage.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

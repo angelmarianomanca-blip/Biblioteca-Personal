@@ -1,0 +1,27 @@
+{
+  "name": "Biblioteca — Santuario Editorial",
+  "short_name": "Biblioteca",
+  "description": "Santuario Editorial, Biblioteca PDF & Audiolibro con Foco Óptico renglón por renglón.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#100D0A",
+  "theme_color": "#100D0A",
+  "lang": "es",
+  "categories": ["books", "education", "productivity"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

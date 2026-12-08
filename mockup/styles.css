@@ -1,0 +1,450 @@
+/* ==========================================================================
+   LUMEN · SANTUARIO EDITORIAL VIRTUAL
+   Inspirado en la dirección de arte cinematográfica de Arko (Barcelona)
+   y alta tipografía literaria contemporánea.
+   ========================================================================== */
+
+:root {
+  --bg-obsidian: #100D0A;
+  --bg-espresso: #16120E;
+  --bg-walnut: #1E1914;
+  --bg-glass: rgba(18, 15, 11, 0.74);
+  --bg-glass-heavy: rgba(16, 13, 10, 0.88);
+
+  --ink-ivory: #F4EFE6;
+  --ink-sand: #B6ABA0;
+  --ink-muted: #857B70;
+  --ink-hairline: rgba(244, 239, 230, 0.11);
+  --ink-hairline-strong: rgba(244, 239, 230, 0.22);
+
+  --terracotta: #D86928;
+  --terracotta-hover: #E57838;
+  --amber-glow: #E5A962;
+  --focus-x: 56%;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+/* Proteger position: sticky en todos los navegadores (nunca overflow: hidden en html) */
+html {
+  background-color: var(--bg-obsidian);
+  color: var(--ink-ivory);
+  scroll-behavior: auto;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-obsidian);
+  color: var(--ink-ivory);
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  overflow-x: clip;
+}
+
+/* Scrollbar arquitectónica discreta */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #0E0B08;
+}
+::-webkit-scrollbar-thumb {
+  background: #2C241D;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--terracotta);
+}
+
+/* Tipografía editorial */
+.font-editorial {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+}
+.font-mono-num {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+/* Píldora flotante superior izquierda (ADN exacto Arko) */
+.arko-pill {
+  background: rgba(17, 14, 10, 0.72);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  border: 1px solid rgba(244, 239, 230, 0.12);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.nav-item-pill {
+  position: relative;
+  color: rgba(244, 239, 230, 0.72);
+  transition: color 0.25s ease, background-color 0.25s ease;
+}
+.nav-item-pill:hover {
+  color: #F4EFE6;
+}
+.nav-item-pill.is-active {
+  color: #F4EFE6;
+  background: rgba(244, 239, 230, 0.1);
+}
+
+/* ==========================================================================
+   ESCENARIO ESPACIAL STICKY (#recorrido) — CERO TEDIO (300vh ÁGILES)
+   ========================================================================== */
+#recorrido {
+  position: relative;
+  height: 310vh;
+  background-color: var(--bg-obsidian);
+}
+
+.spatial-stage {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100lvh;
+  width: 100%;
+  overflow: hidden;
+  background-color: var(--bg-obsidian);
+}
+
+#spatial-webgl-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Capas de respaldo óptico si WebGL no está activo */
+.fallback-scene-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: var(--focus-x) 50%;
+  opacity: 0;
+  will-change: transform, opacity;
+  pointer-events: none;
+}
+
+/* Scrims atmosféricos estilo Arko: dejan el 72% derecho/central respirar libre
+   y envuelven el cuadrante inferior-izquierdo en sombra expreso sedosa */
+.arko-scrim-primary {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 68% 72% at 20% 82%, rgba(14, 11, 8, 0.86) 0%, rgba(14, 11, 8, 0.44) 48%, rgba(14, 11, 8, 0.06) 100%),
+    linear-gradient(180deg, rgba(14, 11, 8, 0.52) 0%, rgba(14, 11, 8, 0.05) 26%, rgba(14, 11, 8, 0.12) 68%, rgba(16, 13, 10, 0.92) 100%);
+}
+
+.arko-scrim-mood {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: background-color 0.65s ease;
+  background-color: rgba(16, 13, 10, 0);
+}
+
+/* Paradas espaciales en el cuadrante inferior izquierdo (SIN cajas pesadas) */
+.spatial-stop {
+  position: absolute;
+  left: clamp(1.25rem, 4.8vw, 4.5rem);
+  bottom: clamp(2.4rem, 7vh, 4.75rem);
+  max-width: 33rem;
+  z-index: 20;
+  opacity: 0;
+  transform: translate3d(0, 22px, 0);
+  pointer-events: none;
+  will-change: opacity, transform;
+}
+
+.spatial-stop.is-current {
+  pointer-events: auto;
+}
+
+.spatial-headline {
+  text-shadow: 0 12px 38px rgba(0, 0, 0, 0.65);
+}
+
+/* Riel lateral derecho minimalista estilo Arko */
+.arko-rail-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(244, 239, 230, 0.28);
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.3s ease, box-shadow 0.3s ease;
+}
+.arko-rail-btn:hover .arko-rail-dot {
+  background: rgba(244, 239, 230, 0.75);
+  transform: scale(1.3);
+}
+.arko-rail-btn.is-active .arko-rail-dot {
+  background: var(--terracotta);
+  transform: scale(1.45);
+  box-shadow: 0 0 14px rgba(216, 105, 40, 0.75);
+}
+
+.arko-rail-label {
+  opacity: 0;
+  transform: translateX(6px);
+  transition: opacity 0.28s ease, transform 0.28s ease;
+  background: rgba(17, 14, 10, 0.82);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(244, 239, 230, 0.12);
+}
+.arko-rail-btn.is-active .arko-rail-label,
+.arko-rail-btn:hover .arko-rail-label {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+/* ==========================================================================
+   MANIFIESTO CON RELIEVE CIRCULAR TALLADO (#filosofia)
+   ========================================================================== */
+.manifesto-word {
+  display: inline-block;
+  color: rgba(244, 239, 230, 0.18);
+  transition: color 0.4s ease, text-shadow 0.4s ease;
+  margin-right: 0.24em;
+}
+.manifesto-word.is-lit {
+  color: #F4EFE6;
+}
+.manifesto-word.is-lit.is-warm {
+  color: #E79B67;
+  font-style: italic;
+}
+
+/* ==========================================================================
+   CARTA EDITORIAL DE VOLÚMENES (#acervo) + LIBROS TÁCTILES 3D
+   ========================================================================== */
+.editorial-row {
+  border-bottom: 1px solid var(--ink-hairline);
+  transition: background-color 0.35s ease, padding-left 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.editorial-row:hover {
+  background: linear-gradient(90deg, rgba(216, 105, 40, 0.06) 0%, rgba(244, 239, 230, 0.02) 60%, transparent 100%);
+  padding-left: 0.65rem;
+}
+
+/* Óvalo arquitectónico estilo Arko #carta */
+.arko-oval-thumb {
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid rgba(244, 239, 230, 0.16);
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.35s ease;
+}
+.editorial-row:hover .arko-oval-thumb {
+  transform: scale(1.05);
+  border-color: rgba(216, 105, 40, 0.6);
+}
+
+/* Cubierta física 3D para vista Galería */
+.tactile-book {
+  perspective: 1100px;
+}
+.tactile-book-inner {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.55s ease;
+  box-shadow:
+    -8px 14px 28px rgba(0, 0, 0, 0.55),
+    inset 4px 0 8px rgba(255, 255, 255, 0.08),
+    inset 12px 0 18px rgba(0, 0, 0, 0.42);
+}
+.tactile-book:hover .tactile-book-inner {
+  transform: rotateY(-9deg) rotateX(3deg) translateY(-6px);
+  box-shadow:
+    -18px 24px 44px rgba(0, 0, 0, 0.72),
+    2px 0 0 #E5DEC9,
+    5px 2px 0 #CFC5AE,
+    8px 4px 12px rgba(0, 0, 0, 0.5);
+}
+
+/* ==========================================================================
+   CUATRO PIELES EDITORIALES (ATRIL EN VIVO, PREVIEW Y LECTOR PANTALLA COMPLETA)
+   ========================================================================== */
+.skin-marfil {
+  --paper-outer: #EDE6D8;
+  --paper-sheet: #FAF6EE;
+  --paper-ink: #1D1915;
+  --paper-muted: #6C6358;
+  --paper-border: #DFD5C3;
+  --paper-accent: #B85620;
+  --spot-bg: rgba(216, 105, 40, 0.13);
+  --spot-border: #D86928;
+  --spot-shadow: 0 10px 34px rgba(216, 105, 40, 0.18);
+}
+
+.skin-sepia {
+  --paper-outer: #E4D5BC;
+  --paper-sheet: #F1E5CE;
+  --paper-ink: #2E2115;
+  --paper-muted: #735D46;
+  --paper-border: #D4C0A0;
+  --paper-accent: #9A5220;
+  --spot-bg: rgba(166, 92, 34, 0.16);
+  --spot-border: #A65C22;
+  --spot-shadow: 0 10px 34px rgba(154, 82, 32, 0.22);
+}
+
+.skin-nocturna {
+  --paper-outer: #100D0A;
+  --paper-sheet: #191511;
+  --paper-ink: #EFE9DF;
+  --paper-muted: #9A8F82;
+  --paper-border: rgba(244, 239, 230, 0.12);
+  --paper-accent: #E59256;
+  --spot-bg: rgba(216, 105, 40, 0.17);
+  --spot-border: #E59256;
+  --spot-shadow: 0 0 38px rgba(216, 105, 40, 0.24);
+}
+
+.skin-bosque {
+  --paper-outer: #0E1612;
+  --paper-sheet: #14201A;
+  --paper-ink: #E8F0EB;
+  --paper-muted: #8CA396;
+  --paper-border: rgba(212, 175, 55, 0.18);
+  --paper-accent: #D6AE58;
+  --spot-bg: rgba(214, 174, 88, 0.14);
+  --spot-border: #D6AE58;
+  --spot-shadow: 0 0 36px rgba(214, 174, 88, 0.22);
+}
+
+.literary-sheet {
+  background-color: var(--paper-sheet);
+  color: var(--paper-ink);
+  border: 1px solid var(--paper-border);
+  transition: background-color 0.45s ease, color 0.45s ease, border-color 0.45s ease;
+}
+
+/* Capitular elevada clásica (estilo Aldus Manutius, unida sin hueco a la palabra) */
+.literary-dropcap::first-letter {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 1.95em;
+  line-height: 0.72;
+  font-weight: 600;
+  color: var(--paper-accent);
+  margin-right: 0.02em;
+}
+
+/* Ocultar barra horizontal en selectores tipo píldora */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* ==========================================================================
+   EFECTO FIRMA: FOCO ÓPTICO ILUMINADO RENGLÓN POR RENGLÓN
+   ========================================================================== */
+.optical-line {
+  position: relative;
+  padding: 0.6rem 1.05rem;
+  margin: 0.28rem -0.6rem;
+  border-radius: 0.8rem;
+  border-left: 3px solid transparent;
+  cursor: pointer;
+  transition:
+    opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.48s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.4s ease,
+    box-shadow 0.4s ease,
+    border-color 0.4s ease;
+}
+
+.optical-line:hover {
+  background-color: rgba(128, 120, 110, 0.08);
+}
+
+.optical-focus-active .optical-line:not(.is-spoken) {
+  opacity: 0.27;
+  filter: blur(2.2px);
+  transform: scale(0.993);
+}
+
+.optical-focus-active .optical-line:not(.is-spoken):hover {
+  opacity: 0.68;
+  filter: blur(0.45px);
+}
+
+.optical-line.is-spoken {
+  opacity: 1 !important;
+  filter: blur(0) !important;
+  background-color: var(--spot-bg);
+  border-left-color: var(--spot-border);
+  box-shadow: var(--spot-shadow);
+  transform: scale(1.01);
+  z-index: 2;
+}
+
+/* Ecualizador acústico cálido */
+@keyframes wavePulse {
+  0%, 100% { transform: scaleY(0.25); }
+  50% { transform: scaleY(1); }
+}
+.acoustic-bar {
+  width: 3px;
+  height: 16px;
+  border-radius: 99px;
+  background: var(--amber-glow);
+  transform-origin: bottom;
+  animation: wavePulse 0.78s ease-in-out infinite;
+}
+.acoustic-bar:nth-child(2) { animation-delay: 0.16s; }
+.acoustic-bar:nth-child(3) { animation-delay: 0.34s; }
+.acoustic-bar:nth-child(4) { animation-delay: 0.22s; }
+.is-paused .acoustic-bar {
+  animation-play-state: paused;
+  transform: scaleY(0.25) !important;
+}
+
+/* Acordeones minimalistas estilo Arko #preguntas */
+.arko-accordion-content {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.arko-accordion-item.is-open .arko-accordion-content {
+  grid-template-rows: 1fr;
+}
+.arko-accordion-inner {
+  overflow: hidden;
+}
+.arko-accordion-icon {
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), color 0.25s ease;
+}
+.arko-accordion-item.is-open .arko-accordion-icon {
+  transform: rotate(45deg);
+  color: var(--terracotta);
+}
+
+/* Bloques de subida chunked 285MB */
+.chunk-cell {
+  height: 10px;
+  border-radius: 3px;
+  background: rgba(244, 239, 230, 0.08);
+  transition: background-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+.chunk-cell.is-done {
+  background: linear-gradient(90deg, #D86928, #E5A962);
+  box-shadow: 0 0 10px rgba(216, 105, 40, 0.45);
+}
+
+@media (max-width: 640px) {
+  :root {
+    --focus-x: 62%;
+  }
+  #recorrido {
+    height: 285vh;
+  }
+}
