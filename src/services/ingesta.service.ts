@@ -9,6 +9,7 @@ import {
   libros,
   sesionesSubidaPdf,
   type PielLiteraria,
+  type TipoBloque,
 } from '@/db';
 import { requireAdmin, type AuthUser } from '@/lib/auth';
 import { ApiError, zodToApiError } from '@/lib/errors';
@@ -18,8 +19,16 @@ import {
   simularIngestaSchema,
 } from '@/lib/schemas';
 import { formatDurationFromLines, normalizeText, nowIso } from '@/lib/format';
-import { extractPdfToEditorialContent } from '@/lib/pdf-extractor';
-import { obtenerLibroPorId, type LibroDTO } from './libros.service';
+import {
+  extractPdfToEditorialContent,
+  structureEditorialText,
+  type ExtractedChapter,
+} from '@/lib/pdf-extractor';
+import {
+  obtenerContenidoLibro,
+  obtenerLibroPorId,
+  type LibroDTO,
+} from './libros.service';
 
 const MAX_BYTES = 500 * 1024 * 1024; // 500 MB
 
@@ -261,10 +270,12 @@ export async function finalizarIngestaPdf(
 
   const assembled = Buffer.concat(buffers);
 
-  // Extraer capítulos y renglones editoriales reales (RF-I2 / RI1)
+  // Extraer capítulos, subtítulos y bloques semánticos mediante la Plantilla Editorial (+ IA opcional)
   let extracted;
   try {
-    extracted = await extractPdfToEditorialContent(assembled);
+    extracted = await extractPdfToEditorialContent(assembled, {
+      usarIA: parsed.data.usarIA,
+    });
   } catch (err) {
     await db
       .update(sesionesSubidaPdf)
@@ -320,13 +331,16 @@ export async function finalizarIngestaPdf(
 
     const rowsToInsert: Array<typeof capitulosRenglones.$inferInsert> = [];
     for (const ch of extracted.capitulos) {
-      ch.renglones.forEach((texto, idx) => {
+      ch.renglones.forEach((line, idx) => {
         rowsToInsert.push({
           libroId: newBook.id,
           capituloIndex: ch.capituloIndex,
           capituloTitulo: ch.capituloTitulo,
           renglonIndex: idx,
-          texto,
+          texto: line.texto,
+          tipo: line.tipo,
+          bloque: line.bloque,
+          etiqueta: line.etiqueta,
           creadoEn: now,
         });
       });
@@ -381,24 +395,86 @@ export async function simularIngestaDemo(
   const style = COVER_STYLES[parsed.data.pielPredeterminada];
   const now = nowIso();
 
-  const sampleChapters = [
+  const sampleChapters: Array<{
+    capituloIndex: number;
+    capituloTitulo: string;
+    renglones: Array<{
+      texto: string;
+      tipo: TipoBloque;
+      bloque: number;
+      etiqueta: string | null;
+    }>;
+  }> = [
     {
       capituloIndex: 0,
       capituloTitulo: 'CAPÍTULO I · EDICIÓN RECIÉN INCORPORADA',
       renglones: [
-        `Esta edición de «${tituloClean}» ha sido procesada por fragmentos desde su archivo ilustrado de ${parsed.data.tamanoMb} MB sin tiempos de espera.`,
-        'Cada oración fue calibrada con márgenes editoriales y letra capitular para preservar el reposo visual de un libro impreso.',
-        'Al activar el motor de audiolibro inferior, la luz cálida acompaña la lectura renglón por renglón mientras el resto descansa.',
-        'Podés alternar entre cualquiera de las cuatro pieles literarias en vivo desde la barra superior y guardar notas exportables en Markdown.',
+        {
+          texto: '1.1 Principios de lectura serena',
+          tipo: 'subtitulo',
+          bloque: 0,
+          etiqueta: null,
+        },
+        {
+          texto: `Esta edición de «${tituloClean}» ha sido procesada por fragmentos desde su archivo ilustrado de ${parsed.data.tamanoMb} MB y maquetada con la Plantilla Editorial Inteligente.`,
+          tipo: 'parrafo',
+          bloque: 1,
+          etiqueta: null,
+        },
+        {
+          texto:
+            'Cada sección diferencia automáticamente títulos, subtítulos, ejemplos, comentarios y prácticas para leer sin fatiga visual.',
+          tipo: 'parrafo',
+          bloque: 1,
+          etiqueta: null,
+        },
+        {
+          texto:
+            'Al abrir el índice lateral izquierdo podés saltar directamente a cualquier título o subtítulo de la obra.',
+          tipo: 'ejemplo',
+          bloque: 2,
+          etiqueta: 'Ejemplo práctico',
+        },
+        {
+          texto:
+            'Activá el botón «Índice» en la barra superior y probá saltar entre las subsecciones o cambiar entre las 4 pieles literarias.',
+          tipo: 'practica',
+          bloque: 3,
+          etiqueta: 'Práctica sugerida',
+        },
       ],
     },
     {
       capituloIndex: 1,
       capituloTitulo: 'CAPÍTULO II · ARQUITECTURA DE LA LUZ',
       renglones: [
-        'Cuando el sol oblicuo atraviesa las celosías de piedra caliza, la página en papel de algodón revela su grano tibio sin deslumbrar.',
-        'La ingeniería invisible de Biblioteca respeta esa misma proporción áurea para que leer un tratado extenso sea siempre un refugio.',
-        'Cada pausa de la voz narradora coincide con la respiración natural de la puntuación clásica.',
+        {
+          texto: '2.1 Proporción áurea y descanso óptico',
+          tipo: 'subtitulo',
+          bloque: 0,
+          etiqueta: null,
+        },
+        {
+          texto:
+            'Cuando el sol oblicuo atraviesa las celosías de piedra caliza, la página en papel de algodón revela su grano tibio sin deslumbrar.',
+          tipo: 'parrafo',
+          bloque: 1,
+          etiqueta: null,
+        },
+        {
+          texto:
+            'La ingeniería invisible de Biblioteca respeta esa misma proporción áurea para que leer un tratado extenso sea siempre un refugio.',
+          tipo: 'comentario',
+          bloque: 2,
+          etiqueta: 'Comentario editorial',
+        },
+        {
+          texto:
+            'Podés descargar esta misma maquetación en PDF con portada e índice interactivo usando el botón «PDF» de la cabecera.',
+          tipo: 'nota',
+          bloque: 3,
+          etiqueta: 'Nota clave',
+        },
       ],
     },
   ];
@@ -430,13 +506,16 @@ export async function simularIngestaDemo(
 
     const rowsToInsert: Array<typeof capitulosRenglones.$inferInsert> = [];
     for (const ch of sampleChapters) {
-      ch.renglones.forEach((texto, idx) => {
+      ch.renglones.forEach((line, idx) => {
         rowsToInsert.push({
           libroId: newBook.id,
           capituloIndex: ch.capituloIndex,
           capituloTitulo: ch.capituloTitulo,
           renglonIndex: idx,
-          texto,
+          texto: line.texto,
+          tipo: line.tipo,
+          bloque: line.bloque,
+          etiqueta: line.etiqueta,
           creadoEn: now,
         });
       });
@@ -504,6 +583,9 @@ export async function crearLibroEditorialConCapitulos(
           capituloTitulo: ch.capituloTitulo,
           renglonIndex: rIdx,
           texto,
+          tipo: 'parrafo',
+          bloque: rIdx,
+          etiqueta: null,
           creadoEn: now,
         });
       });
@@ -517,4 +599,113 @@ export async function crearLibroEditorialConCapitulos(
   });
 
   return obtenerLibroPorId(createdBookId);
+}
+
+/**
+ * Re-aplica la Plantilla Editorial (+ IA opcional) sobre un libro ya existente
+ * (lee el PDF binario guardado en disco si existe, o re-procesa los renglones guardados).
+ */
+export async function remaquetarLibroConPlantilla(
+  actor: AuthUser,
+  libroId: number,
+  options?: { usarIA?: boolean }
+): Promise<{
+  libroId: number;
+  capitulos: number;
+  totalRenglones: number;
+  iaAplicada: boolean;
+  iaProveedor: string | null;
+}> {
+  requireAdmin(actor);
+
+  const [book] = await db
+    .select()
+    .from(libros)
+    .where(eq(libros.id, libroId))
+    .limit(1);
+
+  if (!book) {
+    throw new ApiError(404, 'NO_ENCONTRADO', 'La obra solicitada no existe.');
+  }
+
+  let extractedCapitulos: ExtractedChapter[] | undefined;
+  let totalRenglones = 0;
+  let iaAplicada = false;
+  let iaProveedor: string | null = null;
+
+  if (book.archivoRuta) {
+    const filePath = path.join(getStorageRoot(), path.basename(book.archivoRuta));
+    const buf = await fs.readFile(filePath).catch(() => null);
+    if (buf) {
+      const res = await extractPdfToEditorialContent(buf, {
+        usarIA: options?.usarIA !== false,
+      });
+      extractedCapitulos = res.capitulos;
+      totalRenglones = res.totalRenglones;
+      iaAplicada = res.iaAplicada;
+      iaProveedor = res.iaProveedor;
+    }
+  }
+
+  if (!extractedCapitulos) {
+    const current = await obtenerContenidoLibro(libroId);
+    const reconstructed = current.capitulos
+      .map(
+        (ch) =>
+          `${ch.capituloTitulo}\n\n${ch.renglones.map((r) => r.texto).join('\n\n')}`
+      )
+      .join('\n\n');
+    const res = await structureEditorialText(reconstructed, {
+      usarIA: options?.usarIA !== false,
+    });
+    extractedCapitulos = res.capitulos;
+    totalRenglones = res.totalRenglones;
+    iaAplicada = res.iaAplicada;
+    iaProveedor = res.iaProveedor;
+  }
+
+  if (!extractedCapitulos || extractedCapitulos.length === 0) {
+    throw new ApiError(
+      422,
+      'PDF_SIN_TEXTO_EXTRAIBLE',
+      'No se pudo re-estructurar el texto de esta obra.'
+    );
+  }
+
+  const now = nowIso();
+  await db.transaction(async (tx) => {
+    await tx
+      .delete(capitulosRenglones)
+      .where(eq(capitulosRenglones.libroId, libroId));
+
+    const rows: Array<typeof capitulosRenglones.$inferInsert> = [];
+    for (const ch of extractedCapitulos) {
+      ch.renglones.forEach((line, idx) => {
+        rows.push({
+          libroId,
+          capituloIndex: ch.capituloIndex,
+          capituloTitulo: ch.capituloTitulo,
+          renglonIndex: idx,
+          texto: line.texto,
+          tipo: line.tipo,
+          bloque: line.bloque,
+          etiqueta: line.etiqueta,
+          creadoEn: now,
+        });
+      });
+    }
+
+    const BATCH_SIZE = 100;
+    for (let i = 0; i < rows.length; i += BATCH_SIZE) {
+      await tx.insert(capitulosRenglones).values(rows.slice(i, i + BATCH_SIZE));
+    }
+  });
+
+  return {
+    libroId,
+    capitulos: extractedCapitulos.length,
+    totalRenglones,
+    iaAplicada,
+    iaProveedor,
+  };
 }

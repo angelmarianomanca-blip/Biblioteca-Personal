@@ -11,6 +11,22 @@ export type RolUsuario = 'admin' | 'lector';
 export type PielLiteraria = 'marfil' | 'sepia' | 'nocturna' | 'bosque';
 export type EstadoSubida = 'en_curso' | 'ensamblado' | 'publicado' | 'fallido';
 
+/**
+ * Plantilla editorial: tipo semántico de cada bloque detectado en el PDF leído.
+ */
+export type TipoBloque =
+  | 'titulo'
+  | 'subtitulo'
+  | 'parrafo'
+  | 'cita'
+  | 'ejemplo'
+  | 'practica'
+  | 'comentario'
+  | 'nota'
+  | 'definicion'
+  | 'lista'
+  | 'oracion';
+
 export const usuarios = sqliteTable('usuarios', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   email: text('email').notNull().unique(),
@@ -75,6 +91,9 @@ export const capitulosRenglones = sqliteTable(
     capituloTitulo: text('capitulo_titulo').notNull(),
     renglonIndex: integer('renglon_index').notNull(),
     texto: text('texto').notNull(),
+    tipo: text('tipo').$type<TipoBloque>().notNull().default('parrafo'),
+    bloque: integer('bloque').notNull().default(0),
+    etiqueta: text('etiqueta'),
     creadoEn: text('creado_en').notNull(),
   },
   (table) => [

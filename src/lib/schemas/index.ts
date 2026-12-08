@@ -115,6 +115,7 @@ export const finalizarIngestaSchema = z.object({
   subtitulo: z.string().trim().max(400).optional().default(''),
   disciplinaId: z.number().int().positive('Seleccioná una disciplina válida.'),
   pielPredeterminada: pielSchema.default('marfil'),
+  usarIA: z.boolean().optional().default(true),
 });
 
 export const simularIngestaSchema = z.object({

@@ -48,6 +48,9 @@ const MIGRATION_STATEMENTS: string[] = [
     capitulo_titulo TEXT NOT NULL,
     renglon_index INTEGER NOT NULL,
     texto TEXT NOT NULL,
+    tipo TEXT NOT NULL DEFAULT 'parrafo',
+    bloque INTEGER NOT NULL DEFAULT 0,
+    etiqueta TEXT,
     creado_en TEXT NOT NULL
   );`,
   `CREATE UNIQUE INDEX IF NOT EXISTS uq_libro_capitulo_renglon ON capitulos_renglones(libro_id, capitulo_index, renglon_index);`,
@@ -96,6 +99,25 @@ async function runMigrate() {
   console.log('[Biblioteca Personal] Ejecutando migraciones de base de datos...');
   for (const stmt of MIGRATION_STATEMENTS) {
     await client.execute(stmt);
+  }
+
+  // Migración incremental: columnas de la plantilla editorial en bases existentes
+  const info = await client.execute('PRAGMA table_info(capitulos_renglones)');
+  const cols = new Set(info.rows.map((r) => String(r.name)));
+  if (!cols.has('tipo')) {
+    await client.execute(
+      "ALTER TABLE capitulos_renglones ADD COLUMN tipo TEXT NOT NULL DEFAULT 'parrafo'"
+    );
+  }
+  if (!cols.has('bloque')) {
+    await client.execute(
+      'ALTER TABLE capitulos_renglones ADD COLUMN bloque INTEGER NOT NULL DEFAULT 0'
+    );
+    // Cada renglón previo queda como bloque independiente
+    await client.execute('UPDATE capitulos_renglones SET bloque = renglon_index');
+  }
+  if (!cols.has('etiqueta')) {
+    await client.execute('ALTER TABLE capitulos_renglones ADD COLUMN etiqueta TEXT');
   }
   console.log('[Biblioteca Personal] Migraciones aplicadas correctamente.');
 }

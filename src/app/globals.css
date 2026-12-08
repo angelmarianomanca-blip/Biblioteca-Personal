@@ -385,6 +385,34 @@ body {
   z-index: 2;
 }
 
+/* Bloques semánticos de la Plantilla Editorial (adaptables a las 4 pieles) */
+.editorial-callout {
+  border: 1px solid var(--paper-border);
+  border-left: 3.5px solid var(--paper-accent);
+  background-color: color-mix(in srgb, var(--paper-accent) 6%, var(--paper-sheet));
+  border-radius: 1.15rem;
+  padding: 1rem 1.25rem;
+  margin: 1.35rem 0;
+  transition: background-color 0.4s ease, border-color 0.4s ease;
+}
+.editorial-callout-practica {
+  border-left-color: #D86928;
+  background-color: color-mix(in srgb, #D86928 8%, var(--paper-sheet));
+}
+.editorial-callout-ejemplo {
+  border-left-color: #C98A3E;
+  background-color: color-mix(in srgb, #C98A3E 8%, var(--paper-sheet));
+}
+.editorial-callout-cita,
+.editorial-callout-oracion {
+  font-style: italic;
+  background-color: color-mix(in srgb, var(--paper-muted) 6%, var(--paper-sheet));
+}
+.editorial-callout .optical-line {
+  margin: 0.15rem -0.45rem;
+  padding: 0.4rem 0.75rem;
+}
+
 /* Ecualizador acústico cálido */
 @keyframes wavePulse {
   0%, 100% { transform: scaleY(0.25); }

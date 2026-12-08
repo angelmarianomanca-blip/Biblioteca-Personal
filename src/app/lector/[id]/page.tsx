@@ -61,6 +61,7 @@ export default async function LectorPage({
       contenido={contenido}
       initialProgress={initialProgress}
       initialNotas={initialNotas}
+      isAdmin={user.rol === 'admin'}
       queryLine={queryLine}
       querySkin={querySkin}
       queryAutoPlay={queryAutoPlay}

@@ -2,19 +2,28 @@ import {
   PDFArray,
   PDFDocument,
   PDFName,
-  PDFNumber,
   PDFPage,
   PDFFont,
   StandardFonts,
   rgb,
 } from 'pdf-lib';
 import type { PielLiteraria } from '@/db/schema';
-import type { LibroContenidoDTO } from '@/services/libros.service';
+import type {
+  LibroContenidoDTO,
+  RenglonContenidoDTO,
+} from '@/services/libros.service';
+import {
+  agruparRenglones,
+  BOXED_TIPOS,
+  esListaNumerada,
+  TIPO_LABELS,
+} from './estructura';
 import { SKIN_LABELS, slugify } from './format';
 
 interface SkinPalette {
   outer: [number, number, number];
   sheet: [number, number, number];
+  calloutBg: [number, number, number];
   ink: [number, number, number];
   muted: [number, number, number];
   border: [number, number, number];
@@ -23,45 +32,45 @@ interface SkinPalette {
 
 const SKIN_PALETTES: Record<PielLiteraria, SkinPalette> = {
   marfil: {
-    outer: [0.929, 0.902, 0.847],   // #EDE6D8
-    sheet: [0.980, 0.965, 0.933],   // #FAF6EE
-    ink: [0.114, 0.098, 0.082],     // #1D1915
-    muted: [0.424, 0.388, 0.345],   // #6C6358
-    border: [0.875, 0.835, 0.765],  // #DFD5C3
-    accent: [0.722, 0.337, 0.125],  // #B85620
+    outer: [0.929, 0.902, 0.847],
+    sheet: [0.980, 0.965, 0.933],
+    calloutBg: [0.955, 0.925, 0.880],
+    ink: [0.114, 0.098, 0.082],
+    muted: [0.424, 0.388, 0.345],
+    border: [0.875, 0.835, 0.765],
+    accent: [0.722, 0.337, 0.125],
   },
   sepia: {
-    outer: [0.894, 0.835, 0.737],   // #E4D5BC
-    sheet: [0.945, 0.898, 0.808],   // #F1E5CE
-    ink: [0.180, 0.129, 0.082],     // #2E2115
-    muted: [0.451, 0.365, 0.275],   // #735D46
-    border: [0.831, 0.753, 0.627],  // #D4C0A0
-    accent: [0.604, 0.322, 0.125],  // #9A5220
+    outer: [0.894, 0.835, 0.737],
+    sheet: [0.945, 0.898, 0.808],
+    calloutBg: [0.910, 0.850, 0.745],
+    ink: [0.180, 0.129, 0.082],
+    muted: [0.451, 0.365, 0.275],
+    border: [0.831, 0.753, 0.627],
+    accent: [0.604, 0.322, 0.125],
   },
   nocturna: {
-    outer: [0.063, 0.051, 0.039],   // #100D0A
-    sheet: [0.098, 0.082, 0.067],   // #191511
-    ink: [0.937, 0.914, 0.875],     // #EFE9DF
-    muted: [0.604, 0.561, 0.510],   // #9A8F82
-    border: [0.220, 0.188, 0.157],  // warm dark hairline
-    accent: [0.898, 0.573, 0.337],  // #E59256
+    outer: [0.063, 0.051, 0.039],
+    sheet: [0.098, 0.082, 0.067],
+    calloutBg: [0.135, 0.110, 0.086],
+    ink: [0.937, 0.914, 0.875],
+    muted: [0.604, 0.561, 0.510],
+    border: [0.220, 0.188, 0.157],
+    accent: [0.898, 0.573, 0.337],
   },
   bosque: {
-    outer: [0.055, 0.086, 0.071],   // #0E1612
-    sheet: [0.078, 0.125, 0.102],   // #14201A
-    ink: [0.910, 0.941, 0.922],     // #E8F0EB
-    muted: [0.549, 0.639, 0.588],   // #8CA396
-    border: [0.184, 0.275, 0.220],  // botanical border
-    accent: [0.839, 0.682, 0.345],  // #D6AE58
+    outer: [0.055, 0.086, 0.071],
+    sheet: [0.078, 0.125, 0.102],
+    calloutBg: [0.106, 0.165, 0.135],
+    ink: [0.910, 0.941, 0.922],
+    muted: [0.549, 0.639, 0.588],
+    border: [0.184, 0.275, 0.220],
+    accent: [0.839, 0.682, 0.345],
   },
 };
 
 const toRgb = (c: [number, number, number]) => rgb(c[0], c[1], c[2]);
 
-/**
- * Sanitiza caracteres fuera de WinAnsi (StandardFonts de pdf-lib) manteniendo
- * todos los acentos y signos del español (áéíóúüñÁÉÍÓÚÜÑ¿¡«»—–·).
- */
 function safeWinAnsi(input: string): string {
   return input
     .replace(/[\u2018\u2019]/g, "'")
@@ -113,11 +122,9 @@ function paintEditorialFrame(
     runningLeft?: string;
     runningRight?: string;
     pageNumber?: number;
-    serifItalic?: PDFFont;
     sans?: PDFFont;
   }
 ) {
-  // Fondo exterior + pliego interior
   page.drawRectangle({
     x: 0,
     y: 0,
@@ -212,10 +219,20 @@ function addGoToLinkAnnotation(
   }
 }
 
+interface TocLocation {
+  nivel: 1 | 2;
+  numero?: number;
+  titulo: string;
+  pageNumber: number;
+  targetPage: PDFPage;
+}
+
 /**
- * Genera el PDF descargable de una obra con el diseño editorial especial
- * de Biblioteca Personal (portada en la piel elegida, índice interactivo con
- * números de página reales según los capítulos del PDF leído y pliegos con capitular).
+ * Genera el PDF descargable aplicando la Plantilla Editorial completa:
+ * - Portada ceremonial en la piel literaria elegida
+ * - Índice jerárquico interactivo (Títulos + Subtítulos del PDF leído) con enlaces clickeables
+ * - Pliegos con capitular, subtítulos, recuadros diferenciados (ejemplos, prácticas,
+ *   comentarios, citas, notas, definiciones, oraciones) y listas.
  */
 export async function generateStyledEditorialPdf(
   contenido: LibroContenidoDTO,
@@ -223,7 +240,7 @@ export async function generateStyledEditorialPdf(
 ): Promise<{ bytes: Uint8Array; filename: string }> {
   const activeSkin: PielLiteraria = piel ?? contenido.libro.pielPredeterminada;
   const palette = SKIN_PALETTES[activeSkin] ?? SKIN_PALETTES.marfil;
-  const { libro, capitulos } = contenido;
+  const { libro, capitulos, indice } = contenido;
 
   const doc = await PDFDocument.create();
   doc.setTitle(safeWinAnsi(libro.titulo));
@@ -238,12 +255,11 @@ export async function generateStyledEditorialPdf(
   const sansBold = await doc.embedFont(StandardFonts.HelveticaBold);
 
   // =========================================================================
-  // PÁGINA 1: PORTADA EDITORIAL EN LA PIEL LITERARIA SELECCIONADA
+  // PÁGINA 1: PORTADA EDITORIAL
   // =========================================================================
   const coverPage = doc.addPage([PAGE_W, PAGE_H]);
   paintEditorialFrame(coverPage, palette);
 
-  // Doble marco interior ceremonial en portada
   coverPage.drawRectangle({
     x: FRAME_PAD + 10,
     y: FRAME_PAD + 10,
@@ -253,7 +269,6 @@ export async function generateStyledEditorialPdf(
     borderWidth: 0.6,
   });
 
-  // Emblema circular superior
   coverPage.drawCircle({
     x: PAGE_W / 2,
     y: PAGE_H - 125,
@@ -289,7 +304,6 @@ export async function generateStyledEditorialPdf(
     color: toRgb(palette.accent),
   });
 
-  // Línea ornamental
   coverPage.drawLine({
     start: { x: PAGE_W / 2 - 42, y: PAGE_H - 238 },
     end: { x: PAGE_W / 2 + 42, y: PAGE_H - 238 },
@@ -297,7 +311,6 @@ export async function generateStyledEditorialPdf(
     color: toRgb(palette.accent),
   });
 
-  // Título monumental centrado
   const titleLines = wrapText(libro.titulo, serifBold, 34, CONTENT_W - 24);
   let titleY = PAGE_H - 295;
   for (const line of titleLines) {
@@ -312,7 +325,6 @@ export async function generateStyledEditorialPdf(
     titleY -= 42;
   }
 
-  // Autoría en cursiva
   const authorText = safeWinAnsi(libro.autor);
   const authorW = serifItalic.widthOfTextAtSize(authorText, 18);
   coverPage.drawText(authorText, {
@@ -323,7 +335,6 @@ export async function generateStyledEditorialPdf(
     color: toRgb(palette.muted),
   });
 
-  // Subtítulo editorial
   if (libro.subtitulo) {
     const subLines = wrapText(libro.subtitulo, serif, 12.5, CONTENT_W - 80);
     let subY = titleY - 62;
@@ -340,9 +351,8 @@ export async function generateStyledEditorialPdf(
     }
   }
 
-  // Colofón inferior de portada
-  const colophon1 = `Piel Literaria: ${safeWinAnsi(SKIN_LABELS[activeSkin])}  ·  ${capitulos.length} ${
-    capitulos.length === 1 ? 'sección' : 'secciones'
+  const colophon1 = `Piel Literaria: ${safeWinAnsi(SKIN_LABELS[activeSkin])}  ·  ${indice.length} ${
+    indice.length === 1 ? 'entrada' : 'entradas'
   } en índice`;
   const c1W = sans.widthOfTextAtSize(colophon1, 8.5);
   coverPage.drawText(colophon1, {
@@ -364,30 +374,29 @@ export async function generateStyledEditorialPdf(
   });
 
   // =========================================================================
-  // PÁGINA(S) RESERVADAS PARA EL ÍNDICE DE CONTENIDOS (SEGÚN EL PDF LEÍDO)
+  // PÁGINA(S) RESERVADAS PARA EL ÍNDICE JERÁRQUICO (TÍTULOS + SUBTÍTULOS)
   // =========================================================================
-  const TOC_ENTRIES_PER_PAGE = 22;
-  const tocPageCount = Math.max(1, Math.ceil(capitulos.length / TOC_ENTRIES_PER_PAGE));
+  const TOC_ENTRIES_PER_PAGE = 24;
+  const totalTocEntries = Math.max(capitulos.length, indice.length);
+  const tocPageCount = Math.max(
+    1,
+    Math.ceil(totalTocEntries / TOC_ENTRIES_PER_PAGE)
+  );
   const tocPages: PDFPage[] = [];
   for (let i = 0; i < tocPageCount; i++) {
     tocPages.push(doc.addPage([PAGE_W, PAGE_H]));
   }
 
   // =========================================================================
-  // PLIEGOS DEL CUERPO EDITORIAL (REGISTRANDO NÚMERO DE PÁGINA REAL POR CAPÍTULO)
+  // CUERPO EDITORIAL CON PLANTILLA DE BLOQUES
   // =========================================================================
-  const chapterLocations: Array<{
-    index: number;
-    titulo: string;
-    pageNumber: number;
-    targetPage: PDFPage;
-  }> = [];
+  const tocLocations: TocLocation[] = [];
 
-  const BODY_FONT_SIZE = 12;
-  const LINE_HEIGHT = 19.5;
+  const BODY_FONT_SIZE = 11.8;
+  const LINE_HEIGHT = 18.5;
   const PARA_GAP = 10;
 
-  let currentPageNumber = 1 + tocPageCount; // Portada (1) + páginas de índice
+  let currentPageNumber = 1 + tocPageCount;
 
   for (let cIdx = 0; cIdx < capitulos.length; cIdx++) {
     const ch = capitulos[cIdx];
@@ -397,12 +406,12 @@ export async function generateStyledEditorialPdf(
       runningLeft: libro.titulo,
       runningRight: ch.capituloTitulo,
       pageNumber: currentPageNumber,
-      serifItalic,
       sans,
     });
 
-    chapterLocations.push({
-      index: cIdx,
+    tocLocations.push({
+      nivel: 1,
+      numero: cIdx + 1,
       titulo: ch.capituloTitulo,
       pageNumber: currentPageNumber,
       targetPage: page,
@@ -410,7 +419,21 @@ export async function generateStyledEditorialPdf(
 
     let cursorY = PAGE_H - MARGIN_TOP - 14;
 
-    // Encabezado ceremonial de capítulo
+    const ensureSpace = (needed: number) => {
+      if (cursorY - needed < MARGIN_BOTTOM) {
+        currentPageNumber++;
+        page = doc.addPage([PAGE_W, PAGE_H]);
+        paintEditorialFrame(page, palette, {
+          runningLeft: libro.titulo,
+          runningRight: ch.capituloTitulo,
+          pageNumber: currentPageNumber,
+          sans,
+        });
+        cursorY = PAGE_H - MARGIN_TOP;
+      }
+    };
+
+    // Encabezado de capítulo
     const chNumLabel = `SECCIÓN ${String(cIdx + 1).padStart(2, '0')}`;
     page.drawText(chNumLabel, {
       x: MARGIN_X,
@@ -441,38 +464,198 @@ export async function generateStyledEditorialPdf(
     });
     cursorY -= 22;
 
-    // Renglones del capítulo con Letra Capitular en el primer párrafo
-    for (let rIdx = 0; rIdx < ch.renglones.length; rIdx++) {
-      const rawLine = safeWinAnsi(ch.renglones[rIdx].texto).trim();
-      if (!rawLine) continue;
+    const groups = agruparRenglones<RenglonContenidoDTO>(ch.renglones);
+    let renderedDropcap = false;
 
-      if (rIdx === 0 && rawLine.length > 1) {
-        // Capitular elevada estilo editorial
-        const firstChar = rawLine[0];
-        const rest = rawLine.slice(1);
+    for (const group of groups) {
+      // 1. Subtítulo -> anclado en el índice como nivel 2
+      if (group.tipo === 'subtitulo') {
+        const subText = group.items.map((x) => x.row.texto).join(' ');
+        const subLines = wrapText(subText, serifBold, 14.5, CONTENT_W);
+        ensureSpace(subLines.length * 20 + 22);
+
+        cursorY -= 8;
+        tocLocations.push({
+          nivel: 2,
+          titulo: subText,
+          pageNumber: currentPageNumber,
+          targetPage: page,
+        });
+
+        for (const sl of subLines) {
+          page.drawText(sl, {
+            x: MARGIN_X,
+            y: cursorY,
+            size: 14.5,
+            font: serifBold,
+            color: toRgb(palette.ink),
+          });
+          cursorY -= 19;
+        }
+        page.drawLine({
+          start: { x: MARGIN_X, y: cursorY + 6 },
+          end: { x: MARGIN_X + 36, y: cursorY + 6 },
+          thickness: 0.9,
+          color: toRgb(palette.accent),
+        });
+        cursorY -= 12;
+        continue;
+      }
+
+      // 2. Bloques especiales en recuadro editorial (Ejemplo, Práctica, Comentario, Cita, Nota, Definición, Oración)
+      if (BOXED_TIPOS.has(group.tipo)) {
+        const badge = safeWinAnsi(
+          (group.etiqueta || TIPO_LABELS[group.tipo] || 'DESTACADO').toUpperCase()
+        );
+        const boxFont =
+          group.tipo === 'cita' || group.tipo === 'oracion' ? serifItalic : serif;
+        const innerPadX = 16;
+        const innerPadY = 12;
+        const boxW = CONTENT_W;
+        const innerW = boxW - innerPadX * 2;
+        const fullText = group.items.map((x) => x.row.texto).join(' ');
+        const wrapped = wrapText(fullText, boxFont, 11.2, innerW);
+
+        const boxH = innerPadY * 2 + 16 + wrapped.length * 17;
+
+        // Si cabe entero en una página, lo dibujamos como tarjeta unificada
+        if (boxH <= PAGE_H - MARGIN_TOP - MARGIN_BOTTOM - 20) {
+          ensureSpace(boxH + 14);
+          cursorY -= 4;
+          const boxBottomY = cursorY - boxH;
+
+          page.drawRectangle({
+            x: MARGIN_X,
+            y: boxBottomY,
+            width: boxW,
+            height: boxH,
+            color: toRgb(palette.calloutBg),
+            borderColor: toRgb(palette.border),
+            borderWidth: 0.6,
+          });
+          // Franja vertical acento izquierda
+          page.drawRectangle({
+            x: MARGIN_X,
+            y: boxBottomY,
+            width: 3.5,
+            height: boxH,
+            color: toRgb(palette.accent),
+          });
+
+          let textY = cursorY - innerPadY - 6;
+          page.drawText(badge, {
+            x: MARGIN_X + innerPadX,
+            y: textY,
+            size: 7.5,
+            font: sansBold,
+            color: toRgb(palette.accent),
+          });
+          textY -= 16;
+
+          for (const wl of wrapped) {
+            page.drawText(wl, {
+              x: MARGIN_X + innerPadX,
+              y: textY,
+              size: 11.2,
+              font: boxFont,
+              color: toRgb(palette.ink),
+            });
+            textY -= 17;
+          }
+
+          cursorY = boxBottomY - 12;
+        } else {
+          // Bloque muy largo: flujo multipágina con encabezado y línea guía izquierda
+          ensureSpace(36);
+          page.drawText(badge, {
+            x: MARGIN_X + 12,
+            y: cursorY,
+            size: 7.5,
+            font: sansBold,
+            color: toRgb(palette.accent),
+          });
+          cursorY -= 16;
+          for (const wl of wrapped) {
+            ensureSpace(20);
+            page.drawLine({
+              start: { x: MARGIN_X + 2, y: cursorY + 11 },
+              end: { x: MARGIN_X + 2, y: cursorY - 5 },
+              thickness: 2.2,
+              color: toRgb(palette.accent),
+            });
+            page.drawText(wl, {
+              x: MARGIN_X + 12,
+              y: cursorY,
+              size: 11.2,
+              font: boxFont,
+              color: toRgb(palette.ink),
+            });
+            cursorY -= 17;
+          }
+          cursorY -= 10;
+        }
+        continue;
+      }
+
+      // 3. Listas
+      if (group.tipo === 'lista') {
+        for (const { row } of group.items) {
+          const numbered = esListaNumerada(row.texto);
+          const itemLines = wrapText(row.texto, serif, BODY_FONT_SIZE, CONTENT_W - 18);
+          ensureSpace(LINE_HEIGHT + 6);
+
+          itemLines.forEach((il, iIdx) => {
+            if (iIdx > 0) ensureSpace(LINE_HEIGHT);
+            if (iIdx === 0 && !numbered) {
+              page.drawText('•', {
+                x: MARGIN_X + 4,
+                y: cursorY,
+                size: BODY_FONT_SIZE,
+                font: sansBold,
+                color: toRgb(palette.accent),
+              });
+            }
+            page.drawText(il, {
+              x: MARGIN_X + (numbered ? 10 : 18),
+              y: cursorY,
+              size: BODY_FONT_SIZE,
+              font: serif,
+              color: toRgb(palette.ink),
+            });
+            cursorY -= LINE_HEIGHT;
+          });
+          cursorY -= 4;
+        }
+        cursorY -= 6;
+        continue;
+      }
+
+      // 4. Párrafo editorial (con capitular en el primer párrafo del capítulo)
+      const paraText = safeWinAnsi(
+        group.items.map((x) => x.row.texto).join(' ')
+      ).trim();
+      if (!paraText) continue;
+
+      if (!renderedDropcap && paraText.length > 1) {
+        renderedDropcap = true;
+        const firstChar = paraText[0];
+        const rest = paraText.slice(1);
         const dropSize = 26;
         const dropW = serifBold.widthOfTextAtSize(firstChar, dropSize) + 4;
 
-        const firstLineRest = wrapText(rest, serif, BODY_FONT_SIZE, CONTENT_W - dropW);
+        const firstLineRest = wrapText(
+          rest,
+          serif,
+          BODY_FONT_SIZE,
+          CONTENT_W - dropW
+        );
         const firstLineText = firstLineRest[0] || '';
         const remainingWords = rest.slice(firstLineText.length).trim();
         const extraLines = remainingWords
           ? wrapText(remainingWords, serif, BODY_FONT_SIZE, CONTENT_W)
           : [];
 
-        if (cursorY - LINE_HEIGHT < MARGIN_BOTTOM) {
-          currentPageNumber++;
-          page = doc.addPage([PAGE_W, PAGE_H]);
-          paintEditorialFrame(page, palette, {
-            runningLeft: libro.titulo,
-            runningRight: ch.capituloTitulo,
-            pageNumber: currentPageNumber,
-            serifItalic,
-            sans,
-          });
-          cursorY = PAGE_H - MARGIN_TOP;
-        }
-
+        ensureSpace(LINE_HEIGHT + 8);
         page.drawText(firstChar, {
           x: MARGIN_X,
           y: cursorY - 4,
@@ -490,18 +673,7 @@ export async function generateStyledEditorialPdf(
         cursorY -= LINE_HEIGHT;
 
         for (const el of extraLines) {
-          if (cursorY < MARGIN_BOTTOM) {
-            currentPageNumber++;
-            page = doc.addPage([PAGE_W, PAGE_H]);
-            paintEditorialFrame(page, palette, {
-              runningLeft: libro.titulo,
-              runningRight: ch.capituloTitulo,
-              pageNumber: currentPageNumber,
-              serifItalic,
-              sans,
-            });
-            cursorY = PAGE_H - MARGIN_TOP;
-          }
+          ensureSpace(LINE_HEIGHT);
           page.drawText(el, {
             x: MARGIN_X,
             y: cursorY,
@@ -513,20 +685,9 @@ export async function generateStyledEditorialPdf(
         }
         cursorY -= PARA_GAP;
       } else {
-        const wrapped = wrapText(rawLine, serif, BODY_FONT_SIZE, CONTENT_W);
+        const wrapped = wrapText(paraText, serif, BODY_FONT_SIZE, CONTENT_W);
         for (const wl of wrapped) {
-          if (cursorY < MARGIN_BOTTOM) {
-            currentPageNumber++;
-            page = doc.addPage([PAGE_W, PAGE_H]);
-            paintEditorialFrame(page, palette, {
-              runningLeft: libro.titulo,
-              runningRight: ch.capituloTitulo,
-              pageNumber: currentPageNumber,
-              serifItalic,
-              sans,
-            });
-            cursorY = PAGE_H - MARGIN_TOP;
-          }
+          ensureSpace(LINE_HEIGHT);
           page.drawText(wl, {
             x: MARGIN_X,
             y: cursorY,
@@ -542,7 +703,7 @@ export async function generateStyledEditorialPdf(
   }
 
   // =========================================================================
-  // RELLENAR EL ÍNDICE CON LOS NÚMEROS DE PÁGINA REALES Y ENLACES CLICKEABLES
+  // RELLENAR EL ÍNDICE CON TÍTULOS Y SUBTÍTULOS + NÚMEROS DE PÁGINA REALES
   // =========================================================================
   for (let p = 0; p < tocPages.length; p++) {
     const tocPage = tocPages[p];
@@ -551,7 +712,6 @@ export async function generateStyledEditorialPdf(
       runningLeft: libro.titulo,
       runningRight: 'ÍNDICE DE CONTENIDOS',
       pageNumber: tocPageNum,
-      serifItalic,
       sans,
     });
 
@@ -582,77 +742,87 @@ export async function generateStyledEditorialPdf(
         thickness: 0.8,
         color: toRgb(palette.border),
       });
-      y -= 30;
+      y -= 26;
     }
 
-    const slice = chapterLocations.slice(
+    const slice = tocLocations.slice(
       p * TOC_ENTRIES_PER_PAGE,
       (p + 1) * TOC_ENTRIES_PER_PAGE
     );
 
     for (const entry of slice) {
-      const idxText = `${String(entry.index + 1).padStart(2, '0')}`;
-      const titleClean = safeWinAnsi(entry.titulo).slice(0, 62);
+      const isTitle = entry.nivel === 1;
+      const titleClean = safeWinAnsi(entry.titulo).slice(0, isTitle ? 58 : 54);
       const pageNumStr = String(entry.pageNumber);
+      const fontUsed = isTitle ? serifBold : serif;
+      const fontSize = isTitle ? 11.2 : 10.2;
 
-      tocPage.drawText(idxText, {
-        x: MARGIN_X,
-        y,
-        size: 9.5,
-        font: sansBold,
-        color: toRgb(palette.accent),
-      });
+      let titleX = MARGIN_X;
+      if (isTitle) {
+        const idxText = String(entry.numero ?? 1).padStart(2, '0');
+        tocPage.drawText(idxText, {
+          x: MARGIN_X,
+          y,
+          size: 9,
+          font: sansBold,
+          color: toRgb(palette.accent),
+        });
+        titleX = MARGIN_X + 24;
+      } else {
+        tocPage.drawText('·', {
+          x: MARGIN_X + 26,
+          y,
+          size: 10,
+          font: sansBold,
+          color: toRgb(palette.muted),
+        });
+        titleX = MARGIN_X + 38;
+      }
 
-      const titleX = MARGIN_X + 26;
       tocPage.drawText(titleClean, {
         x: titleX,
         y,
-        size: 11.5,
-        font: serif,
-        color: toRgb(palette.ink),
+        size: fontSize,
+        font: fontUsed,
+        color: toRgb(isTitle ? palette.ink : palette.muted),
       });
 
-      const pageNumW = sansBold.widthOfTextAtSize(pageNumStr, 10);
+      const pageNumW = sansBold.widthOfTextAtSize(pageNumStr, 9.5);
       const pageNumX = PAGE_W - MARGIN_X - pageNumW;
       tocPage.drawText(pageNumStr, {
         x: pageNumX,
         y,
-        size: 10,
-        font: sansBold,
-        color: toRgb(palette.ink),
+        size: 9.5,
+        font: isTitle ? sansBold : sans,
+        color: toRgb(isTitle ? palette.ink : palette.muted),
       });
 
-      // Línea punteada guía entre el título y el número de página
-      const titleW = serif.widthOfTextAtSize(titleClean, 11.5);
+      const titleW = fontUsed.widthOfTextAtSize(titleClean, fontSize);
       const dotsStart = titleX + titleW + 8;
       const dotsEnd = pageNumX - 8;
       if (dotsEnd > dotsStart + 12) {
-        const dotUnitW = serif.widthOfTextAtSize('. ', 10);
+        const dotUnitW = serif.widthOfTextAtSize('. ', 9.5);
         const count = Math.floor((dotsEnd - dotsStart) / Math.max(dotUnitW, 4));
         const dots = '. '.repeat(Math.max(1, count));
         tocPage.drawText(dots, {
           x: dotsStart,
           y,
-          size: 10,
+          size: 9.5,
           font: serif,
           color: toRgb(palette.muted),
         });
       }
 
-      // Enlace clickeable directo a la página del capítulo
       addGoToLinkAnnotation(doc, tocPage, entry.targetPage, [
         MARGIN_X,
         y - 4,
         PAGE_W - MARGIN_X,
-        y + 14,
+        y + 13,
       ]);
 
-      y -= 26;
+      y -= isTitle ? 24 : 20;
     }
   }
-
-  // Asegurar que PDFNumber no quede sin usar si se inspecciona lint (ya usamos dest estándar)
-  void PDFNumber;
 
   const bytes = await doc.save();
   const filename = `${slugify(libro.titulo)}-${activeSkin}-biblioteca.pdf`;

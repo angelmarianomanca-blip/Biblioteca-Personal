@@ -5,6 +5,7 @@ import {
   disciplinas,
   libros,
   type PielLiteraria,
+  type TipoBloque,
 } from '@/db';
 import { requireAdmin, type AuthUser } from '@/lib/auth';
 import { ApiError, zodToApiError } from '@/lib/errors';
@@ -31,18 +32,31 @@ export interface LibroDTO {
   creadoEn: string;
 }
 
+export interface RenglonContenidoDTO {
+  renglonIndex: number;
+  texto: string;
+  tipo: TipoBloque;
+  bloque: number;
+  etiqueta: string | null;
+}
+
 export interface CapituloContenidoDTO {
   capituloIndex: number;
   capituloTitulo: string;
-  renglones: Array<{
-    renglonIndex: number;
-    texto: string;
-  }>;
+  renglones: RenglonContenidoDTO[];
+}
+
+export interface IndiceItemDTO {
+  nivel: 1 | 2;
+  titulo: string;
+  capituloIndex: number;
+  renglonIndex: number;
 }
 
 export interface LibroContenidoDTO {
   libro: LibroDTO;
   capitulos: CapituloContenidoDTO[];
+  indice: IndiceItemDTO[];
   totalRenglones: number;
 }
 
@@ -198,6 +212,9 @@ export async function obtenerContenidoLibro(
       capituloTitulo: capitulosRenglones.capituloTitulo,
       renglonIndex: capitulosRenglones.renglonIndex,
       texto: capitulosRenglones.texto,
+      tipo: capitulosRenglones.tipo,
+      bloque: capitulosRenglones.bloque,
+      etiqueta: capitulosRenglones.etiqueta,
     })
     .from(capitulosRenglones)
     .where(eq(capitulosRenglones.libroId, libroId))
@@ -220,6 +237,9 @@ export async function obtenerContenidoLibro(
     ch.renglones.push({
       renglonIndex: r.renglonIndex,
       texto: r.texto,
+      tipo: (r.tipo ?? 'parrafo') as TipoBloque,
+      bloque: r.bloque ?? r.renglonIndex,
+      etiqueta: r.etiqueta ?? null,
     });
   }
 
@@ -227,9 +247,31 @@ export async function obtenerContenidoLibro(
     (a, b) => a.capituloIndex - b.capituloIndex
   );
 
+  // Construir índice jerárquico (Nivel 1: Títulos de capítulo, Nivel 2: Subtítulos)
+  const indice: IndiceItemDTO[] = [];
+  for (const ch of capitulos) {
+    indice.push({
+      nivel: 1,
+      titulo: ch.capituloTitulo,
+      capituloIndex: ch.capituloIndex,
+      renglonIndex: 0,
+    });
+    ch.renglones.forEach((r, idx) => {
+      if (r.tipo === 'subtitulo') {
+        indice.push({
+          nivel: 2,
+          titulo: r.texto,
+          capituloIndex: ch.capituloIndex,
+          renglonIndex: idx,
+        });
+      }
+    });
+  }
+
   return {
     libro,
     capitulos,
+    indice,
     totalRenglones: rows.length,
   };
 }

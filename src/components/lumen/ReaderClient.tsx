@@ -2,12 +2,38 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Bookmark, Download, FileText, Pencil, Trash2 } from 'lucide-react';
-import type { LibroContenidoDTO } from '@/services/libros.service';
+import {
+  Bookmark,
+  BookOpen,
+  CheckSquare,
+  Download,
+  FileText,
+  Lightbulb,
+  ListTree,
+  MessageSquareQuote,
+  PanelLeftClose,
+  Pencil,
+  Quote,
+  Sparkles,
+  StickyNote,
+  Trash2,
+  Wand2,
+} from 'lucide-react';
+import type {
+  IndiceItemDTO,
+  LibroContenidoDTO,
+  RenglonContenidoDTO,
+} from '@/services/libros.service';
 import type { ProgresoDTO } from '@/services/progreso.service';
 import type { NotaRenglonDTO } from '@/services/notas.service';
-import type { PielLiteraria } from '@/db/schema';
+import type { PielLiteraria, TipoBloque } from '@/db/schema';
 import { SKIN_LABELS } from '@/lib/format';
+import {
+  agruparRenglones,
+  BOXED_TIPOS,
+  esListaNumerada,
+  TIPO_LABELS,
+} from '@/lib/estructura';
 import { useRoomAmbience } from './RoomAmbienceProvider';
 import { useToast } from '@/components/ui/toast';
 import {
@@ -31,6 +57,7 @@ interface ReaderClientProps {
   contenido: LibroContenidoDTO;
   initialProgress: ProgresoDTO | null;
   initialNotas: NotaRenglonDTO[];
+  isAdmin?: boolean;
   queryLine?: number;
   querySkin?: PielLiteraria;
   queryAutoPlay?: boolean;
@@ -38,16 +65,40 @@ interface ReaderClientProps {
 
 const SPEEDS = [0.85, 1, 1.25, 1.5];
 
+function BlockTypeIcon({ tipo }: { tipo: TipoBloque }) {
+  const cls = 'w-3.5 h-3.5 shrink-0';
+  switch (tipo) {
+    case 'ejemplo':
+      return <Lightbulb className={cls} />;
+    case 'practica':
+      return <CheckSquare className={cls} />;
+    case 'comentario':
+      return <MessageSquareQuote className={cls} />;
+    case 'cita':
+      return <Quote className={cls} />;
+    case 'nota':
+      return <StickyNote className={cls} />;
+    case 'definicion':
+      return <BookOpen className={cls} />;
+    case 'oracion':
+      return <Sparkles className={cls} />;
+    default:
+      return null;
+  }
+}
+
 /**
- * RF-L1, RF-L3, RF-A1, RF-A2, RF-A3, RF-N1, RF-N2 (CR-01):
- * Lector Santuario a Pantalla Completa con 4 pieles literarias, Foco Óptico,
- * Audiolibro sincronizado con respaldo dual, Ambiente de Sala, atajos de teclado,
- * persistencia automática de progreso y panel/exportación de Notas por Renglón.
+ * Lector Santuario a Pantalla Completa con:
+ * - Plantilla Editorial diferenciada (títulos, subtítulos, ejemplos, prácticas,
+ *   comentarios, citas, notas, definiciones, listas y oraciones)
+ * - Índice lateral desplegable/plegable anclado a títulos y subtítulos
+ * - 4 pieles literarias, Foco Óptico, Audiolibro con respaldo dual y Notas CR-01
  */
 export function ReaderClient({
   contenido,
   initialProgress,
   initialNotas,
+  isAdmin = false,
   queryLine,
   querySkin,
   queryAutoPlay = false,
@@ -56,7 +107,7 @@ export function ReaderClient({
   const { showToast } = useToast();
   const { ambienceOn, toggleRoomAmbience } = useRoomAmbience();
 
-  const { libro, capitulos } = contenido;
+  const { libro, capitulos, indice } = contenido;
 
   const initialCapIdx = useMemo(() => {
     const c = initialProgress?.capituloIndex ?? 0;
@@ -88,6 +139,10 @@ export function ReaderClient({
     initialProgress?.tamanoFuente ?? 23
   );
   const [opticalFocus, setOpticalFocus] = useState(true);
+
+  // Índice lateral desplegable/plegable
+  const [tocOpen, setTocOpen] = useState(false);
+  const [relayoutLoading, setRelayoutLoading] = useState(false);
 
   // Audio state
   const [isPlaying, setIsPlaying] = useState(false);
@@ -134,12 +189,38 @@ export function ReaderClient({
 
   const activeLineNote = notesByLocation.get(`${capituloIndex}:${renglonIndex}`);
 
-  // Sincronizar editor del cajón de notas con la nota del renglón activo
+  const groupedBlocks = useMemo(
+    () => agruparRenglones<RenglonContenidoDTO>(currentChapter.renglones),
+    [currentChapter.renglones]
+  );
+
+  // Índice del primer párrafo del capítulo para aplicar la letra capitular
+  const firstParagraphLineIdx = useMemo(() => {
+    const found = currentChapter.renglones.findIndex(
+      (r) => r.tipo === 'parrafo'
+    );
+    return found;
+  }, [currentChapter.renglones]);
+
+  // Determinar qué entrada del índice está activa según capituloIndex y renglonIndex
+  const activeIndiceKey = useMemo(() => {
+    let best = `1:${capituloIndex}:0`;
+    for (const item of indice) {
+      if (item.capituloIndex !== capituloIndex) continue;
+      if (item.nivel === 1) {
+        best = `1:${item.capituloIndex}:0`;
+      } else if (item.nivel === 2 && item.renglonIndex <= renglonIndex) {
+        best = `2:${item.capituloIndex}:${item.renglonIndex}`;
+      }
+    }
+    return best;
+  }, [indice, capituloIndex, renglonIndex]);
+
   useEffect(() => {
     setNoteInput(activeLineNote?.contenido ?? '');
   }, [activeLineNote, capituloIndex, renglonIndex]);
 
-  // Guardado debounced del progreso en servidor (RF-L3 / Regla 9)
+  // Guardado debounced del progreso en servidor
   useEffect(() => {
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     saveTimerRef.current = setTimeout(() => {
@@ -287,7 +368,59 @@ export function ReaderClient({
     [capitulos, scrollLineIntoView, speakAt]
   );
 
-  // Auto-play si viene desde ?play=1
+  // Saltar a un título o subtítulo desde el Índice lateral
+  const jumpToIndiceItem = useCallback(
+    (item: IndiceItemDTO) => {
+      stopSpeech();
+      capRef.current = item.capituloIndex;
+      lineRef.current = item.renglonIndex;
+      setCapituloIndex(item.capituloIndex);
+      setRenglonIndex(item.renglonIndex);
+
+      // En pantallas chicas cerramos el cajón automáticamente tras elegir
+      if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+        setTocOpen(false);
+      }
+
+      setTimeout(() => {
+        if (item.nivel === 1 && item.renglonIndex === 0) {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        } else {
+          scrollLineIntoView(item.renglonIndex);
+        }
+      }, 90);
+    },
+    [stopSpeech, scrollLineIntoView]
+  );
+
+  // Re-maquetar con Plantilla Editorial (+ IA) desde el lector (solo Admin)
+  async function handleRelayout() {
+    setRelayoutLoading(true);
+    try {
+      const res = await fetch(`/api/libros/${libro.id}/remaquetar`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ usarIA: true }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        showToast(json.error?.message || 'No se pudo re-maquetar la obra.', 'error');
+        return;
+      }
+      showToast(
+        json.iaAplicada
+          ? `Plantilla editorial aplicada con IA (${json.iaProveedor}): ${json.capitulos} secciones.`
+          : `Plantilla editorial aplicada: ${json.capitulos} secciones y bloques estructurados.`,
+        'accent'
+      );
+      router.refresh();
+    } catch {
+      showToast('Error de conexión al re-maquetar.', 'error');
+    } finally {
+      setRelayoutLoading(false);
+    }
+  }
+
   useEffect(() => {
     if (queryAutoPlay) {
       const t = setTimeout(() => startSpeech(initialCapIdx, initialLine), 300);
@@ -301,7 +434,7 @@ export function ReaderClient({
     return () => stopSpeech();
   }, [stopSpeech]);
 
-  // Atajos de teclado (RF-L3): Espacio, ↑/↓/←/→, F, N, Esc
+  // Atajos de teclado: Espacio, ↑/↓/←/→, F (Foco), I (Índice), N (Notas), Esc
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName?.toLowerCase();
@@ -310,6 +443,8 @@ export function ReaderClient({
       if (e.key === 'Escape') {
         if (notesSheetOpen) {
           setNotesSheetOpen(false);
+        } else if (tocOpen) {
+          setTocOpen(false);
         } else {
           stopSpeech();
           router.push('/biblioteca');
@@ -326,6 +461,9 @@ export function ReaderClient({
         stepLine(-1);
       } else if (e.key.toLowerCase() === 'f') {
         setOpticalFocus((f) => !f);
+      } else if (e.key.toLowerCase() === 'i') {
+        e.preventDefault();
+        setTocOpen((o) => !o);
       } else if (e.key.toLowerCase() === 'n') {
         e.preventDefault();
         setNotesSheetOpen((o) => !o);
@@ -333,9 +471,8 @@ export function ReaderClient({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [notesSheetOpen, router, startSpeech, stepLine, stopSpeech]);
+  }, [notesSheetOpen, tocOpen, router, startSpeech, stepLine, stopSpeech]);
 
-  // Guardar nota / marcador CR-01
   async function handleSaveActiveNote(quickBookmarkOnly = false) {
     setSavingNote(true);
     try {
@@ -345,7 +482,9 @@ export function ReaderClient({
         body: JSON.stringify({
           capituloIndex,
           renglonIndex,
-          contenido: quickBookmarkOnly ? activeLineNote?.contenido ?? '' : noteInput.trim(),
+          contenido: quickBookmarkOnly
+            ? activeLineNote?.contenido ?? ''
+            : noteInput.trim(),
           esMarcador: true,
         }),
       });
@@ -411,6 +550,80 @@ export function ReaderClient({
   const totalLinesInChapter = Math.max(1, currentChapter.renglones.length);
   const progressPct = Math.round(((renglonIndex + 1) / totalLinesInChapter) * 100);
 
+  // Helper para renderizar un renglón interactivo (con Foco Óptico + Marcador CR-01)
+  const renderInteractiveLine = (
+    r: RenglonContenidoDTO,
+    idx: number,
+    extraClass = ''
+  ) => {
+    const isActive = idx === renglonIndex;
+    const noteHere = notesByLocation.get(`${capituloIndex}:${idx}`);
+
+    return (
+      <div
+        key={`${capituloIndex}-${r.renglonIndex}`}
+        id={`fs-line-${idx}`}
+        onClick={() => {
+          if (!opticalFocus) setOpticalFocus(true);
+          startSpeech(capituloIndex, idx);
+        }}
+        className={`optical-line scroll-mt-28 group ${extraClass} ${
+          isActive ? 'is-spoken' : ''
+        }`}
+      >
+        {noteHere && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setRenglonIndex(idx);
+              setNotesSheetOpen(true);
+            }}
+            title={
+              noteHere.contenido
+                ? `Nota: ${noteHere.contenido}`
+                : 'Renglón marcado'
+            }
+            className="absolute -left-5 sm:-left-6 top-3 w-3 h-3 rounded-full bg-[#E5A962] ring-4 ring-[#E5A962]/20 cursor-pointer"
+            aria-label="Ver nota de este renglón"
+          />
+        )}
+
+        <p>{r.texto}</p>
+
+        {isActive && (
+          <div
+            className="mt-2 flex items-center justify-end gap-2 font-sans text-[11px] not-italic"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => void handleSaveActiveNote(true)}
+              className="px-2.5 py-1 rounded-full border transition cursor-pointer hover:opacity-80 flex items-center gap-1"
+              style={{
+                borderColor: 'var(--paper-border)',
+                color: 'var(--paper-accent)',
+              }}
+            >
+              <Bookmark className="w-3 h-3" />
+              <span>{noteHere ? 'Marcado' : 'Marcar'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setNotesSheetOpen(true)}
+              className="px-2.5 py-1 rounded-full bg-[#D86928]/15 text-[#D86928] font-medium hover:bg-[#D86928]/25 transition cursor-pointer flex items-center gap-1"
+            >
+              <FileText className="w-3 h-3" />
+              <span>
+                {noteHere?.contenido ? 'Editar nota' : 'Anotar renglón'}
+              </span>
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <section
       className={`min-h-screen skin-${skin} transition-colors duration-500`}
@@ -419,7 +632,7 @@ export function ReaderClient({
         color: 'var(--paper-ink)',
       }}
     >
-      {/* Barra superior de progreso en gradiente terracota-ámbar */}
+      {/* Barra superior de progreso */}
       <div className="fixed top-0 left-0 right-0 h-1 bg-black/10 z-50">
         <div
           className="h-full bg-gradient-to-r from-[#D86928] to-[#E5A962] transition-all duration-300"
@@ -429,15 +642,15 @@ export function ReaderClient({
 
       {/* Cabecera sticky adaptable a la piel activa */}
       <header
-        className="sticky top-0 z-40 backdrop-blur-xl border-b px-4 sm:px-8 py-3"
+        className="sticky top-0 z-40 backdrop-blur-xl border-b px-4 sm:px-6 py-3"
         style={{
           backgroundColor:
             'color-mix(in srgb, var(--paper-outer) 88%, transparent)',
           borderColor: 'var(--paper-border)',
         }}
       >
-        <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => {
@@ -452,7 +665,43 @@ export function ReaderClient({
             >
               ← Volver
             </button>
-            <div className="truncate">
+
+            {/* Botón Índice Lateral Desplegable / Plegable */}
+            <button
+              type="button"
+              onClick={() => setTocOpen((o) => !o)}
+              aria-expanded={tocOpen}
+              title="Abrir o cerrar índice lateral (tecla I)"
+              className={`px-3.5 py-1.5 rounded-full border text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer shrink-0 ${
+                tocOpen ? 'bg-[#D86928] text-white border-[#D86928]' : 'hover:opacity-80'
+              }`}
+              style={
+                !tocOpen
+                  ? {
+                      borderColor: 'var(--paper-border)',
+                      color: 'var(--paper-ink)',
+                    }
+                  : undefined
+              }
+            >
+              {tocOpen ? (
+                <PanelLeftClose className="w-3.5 h-3.5" />
+              ) : (
+                <ListTree className="w-3.5 h-3.5 text-[#D86928]" />
+              )}
+              <span>Índice</span>
+              <span
+                className={`font-mono-num text-[10px] px-1.5 py-0.5 rounded-full ${
+                  tocOpen
+                    ? 'bg-white/20 text-white'
+                    : 'bg-[#D86928]/15 text-[#D86928]'
+                }`}
+              >
+                {indice.length}
+              </span>
+            </button>
+
+            <div className="truncate hidden sm:block">
               <p className="font-editorial text-lg font-semibold truncate">
                 {libro.titulo}
               </p>
@@ -460,42 +709,12 @@ export function ReaderClient({
                 className="text-[11px] truncate"
                 style={{ color: 'var(--paper-muted)' }}
               >
-                {libro.autor} · {libro.disciplinaNombre} · PDF {libro.tamanoMb} MB
+                {libro.autor} · {libro.disciplinaNombre}
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Selector de capítulos si hay múltiples */}
-            {capitulos.length > 1 && (
-              <select
-                value={capituloIndex}
-                onChange={(e) => {
-                  const nextCap = Number(e.target.value);
-                  stopSpeech();
-                  setCapituloIndex(nextCap);
-                  setRenglonIndex(0);
-                  capRef.current = nextCap;
-                  lineRef.current = 0;
-                }}
-                className="px-3 py-1.5 rounded-full border text-xs bg-transparent max-w-[180px] truncate cursor-pointer"
-                style={{
-                  borderColor: 'var(--paper-border)',
-                  color: 'var(--paper-ink)',
-                }}
-              >
-                {capitulos.map((ch) => (
-                  <option
-                    key={ch.capituloIndex}
-                    value={ch.capituloIndex}
-                    className="bg-[#16120E] text-[#F4EFE6]"
-                  >
-                    {ch.capituloTitulo}
-                  </option>
-                ))}
-              </select>
-            )}
-
             {/* 4 Pieles Literarias */}
             <div
               className="flex items-center gap-1.5 px-2.5 py-1 rounded-full border"
@@ -563,10 +782,29 @@ export function ReaderClient({
                   : undefined
               }
             >
-              {opticalFocus ? 'Foco Óptico: ON' : 'Foco Óptico: OFF'}
+              {opticalFocus ? 'Foco: ON' : 'Foco: OFF'}
             </button>
 
-            {/* Botón Descargar PDF con diseño editorial + índice según la piel activa */}
+            {isAdmin && (
+              <button
+                type="button"
+                disabled={relayoutLoading}
+                onClick={() => void handleRelayout()}
+                title="Re-aplicar Plantilla Editorial (+ IA si está configurada)"
+                className="px-3 py-1.5 rounded-full border text-xs font-medium flex items-center gap-1.5 hover:opacity-80 disabled:opacity-50 transition cursor-pointer"
+                style={{
+                  borderColor: 'var(--paper-border)',
+                  color: 'var(--paper-ink)',
+                }}
+              >
+                <Wand2 className="w-3.5 h-3.5 text-[#D86928]" />
+                <span className="hidden md:inline">
+                  {relayoutLoading ? 'Maquetando...' : 'Plantilla'}
+                </span>
+              </button>
+            )}
+
+            {/* Descargar PDF con diseño editorial e índice */}
             <a
               href={`/api/libros/${libro.id}/pdf?piel=${skin}`}
               download
@@ -581,7 +819,7 @@ export function ReaderClient({
               <span>PDF</span>
             </a>
 
-            {/* Botón Panel de Notas & Marcadores CR-01 */}
+            {/* Notas CR-01 */}
             <button
               type="button"
               onClick={() => setNotesSheetOpen(true)}
@@ -602,111 +840,337 @@ export function ReaderClient({
         </div>
       </header>
 
-      {/* Hoja Editorial Centrada */}
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-10 pb-44">
-        <article className="literary-sheet rounded-[2.2rem] px-6 sm:px-16 py-12 sm:py-16 shadow-2xl">
-          <div
-            className="text-center pb-9 mb-10 border-b"
-            style={{ borderColor: 'var(--paper-border)' }}
-          >
+      {/* =====================================================================
+          ÍNDICE LATERAL DESPLEGABLE / PLEGABLE (ANCLA A TÍTULOS Y SUBTÍTULOS)
+         ===================================================================== */}
+      {tocOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/45 backdrop-blur-[2px] lg:hidden"
+          onClick={() => setTocOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      <aside
+        aria-label="Índice lateral de títulos y subtítulos"
+        className={`fixed top-[61px] bottom-0 left-0 z-50 lg:z-30 w-80 max-w-[85vw] border-r shadow-2xl flex flex-col transition-transform duration-300 ease-out ${
+          tocOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+        style={{
+          backgroundColor: 'var(--paper-sheet)',
+          borderColor: 'var(--paper-border)',
+          color: 'var(--paper-ink)',
+        }}
+      >
+        <div
+          className="px-5 py-4 border-b flex items-center justify-between gap-2 shrink-0"
+          style={{ borderColor: 'var(--paper-border)' }}
+        >
+          <div>
             <p
-              className="text-[11px] uppercase tracking-[0.28em] font-semibold"
+              className="text-[10px] uppercase tracking-[0.22em] font-semibold"
               style={{ color: 'var(--paper-accent)' }}
             >
-              {currentChapter.capituloTitulo}
+              NAVEGACIÓN EDITORIAL
             </p>
-            <h1 className="font-editorial text-4xl sm:text-5xl font-semibold mt-3 leading-tight">
-              {libro.titulo}
-            </h1>
-            <p
-              className="font-editorial italic text-xl mt-2"
-              style={{ color: 'var(--paper-muted)' }}
-            >
-              {libro.autor}
-            </p>
-            <p
-              className="text-[11px] mt-4 opacity-70"
-              style={{ color: 'var(--paper-muted)' }}
-            >
-              Atajos: Espacio (Play/Pausa) · Flechas ↑/↓ (Renglón) · F (Foco) · N
-              (Notas) · Esc (Salir)
-            </p>
+            <h2 className="font-editorial text-2xl font-semibold leading-tight mt-0.5">
+              Índice de la obra
+            </h2>
           </div>
-
-          <div
-            className={`font-editorial leading-[1.86] space-y-2.5 ${
-              opticalFocus ? 'optical-focus-active' : ''
-            }`}
-            style={{ fontSize: `${fontSize}px` }}
+          <button
+            type="button"
+            onClick={() => setTocOpen(false)}
+            className="w-8 h-8 rounded-full border flex items-center justify-center hover:opacity-75 transition cursor-pointer"
+            style={{
+              borderColor: 'var(--paper-border)',
+              color: 'var(--paper-muted)',
+            }}
+            aria-label="Cerrar índice lateral"
           >
-            {currentChapter.renglones.map((r, idx) => {
-              const isActive = idx === renglonIndex;
-              const noteHere = notesByLocation.get(`${capituloIndex}:${idx}`);
-              return (
-                <div
-                  key={`${capituloIndex}-${r.renglonIndex}`}
-                  id={`fs-line-${idx}`}
-                  onClick={() => {
-                    if (!opticalFocus) setOpticalFocus(true);
-                    startSpeech(capituloIndex, idx);
-                  }}
-                  className={`optical-line group ${
-                    idx === 0 ? 'literary-dropcap' : ''
-                  } ${isActive ? 'is-spoken' : ''}`}
-                >
-                  {/* Indicador discreto ámbar en el margen si tiene nota/marcador (CR-01) */}
-                  {noteHere && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setRenglonIndex(idx);
-                        setNotesSheetOpen(true);
-                      }}
-                      title={
-                        noteHere.contenido
-                          ? `Nota: ${noteHere.contenido}`
-                          : 'Renglón marcado'
-                      }
-                      className="absolute -left-5 sm:-left-6 top-3 w-3 h-3 rounded-full bg-[#E5A962] ring-4 ring-[#E5A962]/20 cursor-pointer"
-                      aria-label="Ver nota de este renglón"
-                    />
-                  )}
+            <PanelLeftClose className="w-4 h-4" />
+          </button>
+        </div>
 
-                  <p>{r.texto}</p>
+        <nav className="flex-1 overflow-y-auto px-3 py-4 pb-28 space-y-1">
+          {indice.map((item, i) => {
+            const key = `${item.nivel}:${item.capituloIndex}:${item.renglonIndex}`;
+            const isCurrent = key === activeIndiceKey;
+            const isTitle = item.nivel === 1;
 
-                  {isActive && (
-                    <div
-                      className="mt-2 flex items-center justify-end gap-2 font-sans text-[11px]"
-                      onClick={(e) => e.stopPropagation()}
+            return (
+              <button
+                key={`${key}-${i}`}
+                type="button"
+                onClick={() => jumpToIndiceItem(item)}
+                className={`w-full text-left rounded-xl transition cursor-pointer flex items-start gap-2.5 ${
+                  isTitle ? 'px-3 py-2.5 mt-1.5' : 'pl-7 pr-3 py-2 text-xs'
+                }`}
+                style={{
+                  backgroundColor: isCurrent ? 'var(--spot-bg)' : 'transparent',
+                  borderLeft: isCurrent
+                    ? '2.5px solid var(--paper-accent)'
+                    : '2.5px solid transparent',
+                }}
+              >
+                {isTitle ? (
+                  <>
+                    <span
+                      className="font-mono-num text-[10px] font-semibold pt-1 shrink-0"
+                      style={{ color: 'var(--paper-accent)' }}
                     >
-                      <button
-                        type="button"
-                        onClick={() => void handleSaveActiveNote(true)}
-                        className="px-2.5 py-1 rounded-full border transition cursor-pointer hover:opacity-80 flex items-center gap-1"
-                        style={{
-                          borderColor: 'var(--paper-border)',
-                          color: 'var(--paper-accent)',
-                        }}
-                      >
-                        <Bookmark className="w-3 h-3" />
-                        <span>{noteHere ? 'Marcado' : 'Marcar'}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setNotesSheetOpen(true)}
-                        className="px-2.5 py-1 rounded-full bg-[#D86928]/15 text-[#D86928] font-medium hover:bg-[#D86928]/25 transition cursor-pointer flex items-center gap-1"
-                      >
-                        <FileText className="w-3 h-3" />
-                        <span>{noteHere?.contenido ? 'Editar nota' : 'Anotar renglón'}</span>
-                      </button>
+                      {String(item.capituloIndex + 1).padStart(2, '0')}
+                    </span>
+                    <span className="font-editorial text-base font-semibold leading-snug">
+                      {item.titulo}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span
+                      className="w-1.5 h-1.5 rounded-full mt-1.5 shrink-0"
+                      style={{
+                        backgroundColor: isCurrent
+                          ? 'var(--paper-accent)'
+                          : 'var(--paper-muted)',
+                      }}
+                    />
+                    <span
+                      className="leading-snug"
+                      style={{
+                        color: isCurrent
+                          ? 'var(--paper-ink)'
+                          : 'var(--paper-muted)',
+                        fontWeight: isCurrent ? 600 : 400,
+                      }}
+                    >
+                      {item.titulo}
+                    </span>
+                  </>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+      </aside>
+
+      {/* Pestaña flotante discreta en el borde izquierdo cuando el índice está cerrado (escritorio) */}
+      {!tocOpen && (
+        <button
+          type="button"
+          onClick={() => setTocOpen(true)}
+          title="Desplegar índice lateral (tecla I)"
+          className="hidden xl:flex fixed left-4 top-1/2 -translate-y-1/2 z-30 items-center gap-1.5 px-3 py-2.5 rounded-full border shadow-lg text-xs font-semibold hover:scale-105 transition cursor-pointer"
+          style={{
+            backgroundColor: 'var(--paper-sheet)',
+            borderColor: 'var(--paper-border)',
+            color: 'var(--paper-accent)',
+          }}
+        >
+          <ListTree className="w-4 h-4" />
+          <span>Índice</span>
+        </button>
+      )}
+
+      {/* =====================================================================
+          HOJA EDITORIAL CENTRADA (SE DESPLAZA SUAVEMENTE SI EL ÍNDICE ESTÁ ABIERTO EN LG)
+         ===================================================================== */}
+      <div
+        className={`transition-[padding] duration-300 ${
+          tocOpen ? 'lg:pl-80' : ''
+        }`}
+      >
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-10 pb-44">
+          <article className="literary-sheet rounded-[2.2rem] px-6 sm:px-16 py-12 sm:py-16 shadow-2xl">
+            <div
+              className="text-center pb-9 mb-10 border-b"
+              style={{ borderColor: 'var(--paper-border)' }}
+            >
+              <p
+                className="text-[11px] uppercase tracking-[0.28em] font-semibold"
+                style={{ color: 'var(--paper-accent)' }}
+              >
+                {currentChapter.capituloTitulo}
+              </p>
+              <h1 className="font-editorial text-4xl sm:text-5xl font-semibold mt-3 leading-tight">
+                {libro.titulo}
+              </h1>
+              <p
+                className="font-editorial italic text-xl mt-2"
+                style={{ color: 'var(--paper-muted)' }}
+              >
+                {libro.autor}
+              </p>
+              <p
+                className="text-[11px] mt-4 opacity-70"
+                style={{ color: 'var(--paper-muted)' }}
+              >
+                Atajos: Espacio (Play/Pausa) · ↑/↓ (Renglón) · I (Índice) · F
+                (Foco) · N (Notas) · Esc (Salir)
+              </p>
+            </div>
+
+            {/* Cuerpo estructurado por la Plantilla Editorial */}
+            <div
+              className={`font-editorial leading-[1.86] space-y-3 ${
+                opticalFocus ? 'optical-focus-active' : ''
+              }`}
+              style={{ fontSize: `${fontSize}px` }}
+            >
+              {groupedBlocks.map((group, gIdx) => {
+                // 1. Subtítulo anclable
+                if (group.tipo === 'subtitulo') {
+                  const item = group.items[0];
+                  return (
+                    <div
+                      key={`sub-${gIdx}`}
+                      className="pt-6 pb-1 border-b"
+                      style={{ borderColor: 'var(--paper-border)' }}
+                    >
+                      <div className="flex items-center gap-2 font-sans text-[10px] uppercase tracking-[0.22em] font-semibold mb-1" style={{ color: 'var(--paper-accent)' }}>
+                        <span>◆</span>
+                        <span>Subsección</span>
+                      </div>
+                      {renderInteractiveLine(
+                        item.row,
+                        item.idx,
+                        'font-semibold tracking-tight text-[1.18em] leading-snug'
+                      )}
                     </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </article>
+                  );
+                }
+
+                // 2. Bloques especiales (Ejemplo, Práctica, Comentario, Cita, Nota, Definición, Oración)
+                if (BOXED_TIPOS.has(group.tipo)) {
+                  const badge =
+                    group.etiqueta || TIPO_LABELS[group.tipo] || 'Destacado';
+                  const variantClass =
+                    group.tipo === 'practica'
+                      ? 'editorial-callout-practica'
+                      : group.tipo === 'ejemplo'
+                      ? 'editorial-callout-ejemplo'
+                      : group.tipo === 'cita' || group.tipo === 'oracion'
+                      ? 'editorial-callout-cita'
+                      : '';
+
+                  return (
+                    <div
+                      key={`box-${gIdx}`}
+                      className={`editorial-callout ${variantClass}`}
+                    >
+                      <div
+                        className="font-sans text-[10px] uppercase tracking-[0.22em] font-semibold flex items-center gap-1.5 mb-2 not-italic"
+                        style={{ color: 'var(--paper-accent)' }}
+                      >
+                        <BlockTypeIcon tipo={group.tipo} />
+                        <span>{badge}</span>
+                      </div>
+                      <div className="space-y-1">
+                        {group.items.map(({ row, idx }) =>
+                          renderInteractiveLine(row, idx)
+                        )}
+                      </div>
+                    </div>
+                  );
+                }
+
+                // 3. Listas con viñetas o numeradas
+                if (group.tipo === 'lista') {
+                  return (
+                    <div
+                      key={`list-${gIdx}`}
+                      className="my-4 pl-3 sm:pl-5 space-y-1.5"
+                    >
+                      {group.items.map(({ row, idx }) => {
+                        const numbered = esListaNumerada(row.texto);
+                        return (
+                          <div
+                            key={`li-${idx}`}
+                            className="flex items-baseline gap-2.5"
+                          >
+                            {!numbered && (
+                              <span
+                                className="text-sm shrink-0 select-none"
+                                style={{ color: 'var(--paper-accent)' }}
+                              >
+                                •
+                              </span>
+                            )}
+                            <div className="flex-1 min-w-0">
+                              {renderInteractiveLine(row, idx)}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                }
+
+                // 4. Párrafo editorial clásico (con capitular en el primero del capítulo)
+                return (
+                  <div key={`par-${gIdx}`} className="space-y-1.5 my-2">
+                    {group.items.map(({ row, idx }) =>
+                      renderInteractiveLine(
+                        row,
+                        idx,
+                        idx === firstParagraphLineIdx ? 'literary-dropcap' : ''
+                      )
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Navegación rápida entre capítulos al pie de la hoja */}
+            {capitulos.length > 1 && (
+              <div
+                className="mt-14 pt-7 border-t flex items-center justify-between gap-4 font-sans text-xs"
+                style={{ borderColor: 'var(--paper-border)' }}
+              >
+                <button
+                  type="button"
+                  disabled={capituloIndex <= 0}
+                  onClick={() =>
+                    jumpToIndiceItem({
+                      nivel: 1,
+                      titulo: capitulos[capituloIndex - 1]?.capituloTitulo ?? '',
+                      capituloIndex: capituloIndex - 1,
+                      renglonIndex: 0,
+                    })
+                  }
+                  className="px-4 py-2 rounded-full border disabled:opacity-35 hover:opacity-80 transition cursor-pointer"
+                  style={{ borderColor: 'var(--paper-border)' }}
+                >
+                  ← Capítulo anterior
+                </button>
+                <span
+                  className="font-mono-num text-[11px]"
+                  style={{ color: 'var(--paper-muted)' }}
+                >
+                  {capituloIndex + 1} / {capitulos.length}
+                </span>
+                <button
+                  type="button"
+                  disabled={capituloIndex >= capitulos.length - 1}
+                  onClick={() =>
+                    jumpToIndiceItem({
+                      nivel: 1,
+                      titulo: capitulos[capituloIndex + 1]?.capituloTitulo ?? '',
+                      capituloIndex: capituloIndex + 1,
+                      renglonIndex: 0,
+                    })
+                  }
+                  className="px-4 py-2 rounded-full border disabled:opacity-35 hover:opacity-80 transition cursor-pointer"
+                  style={{
+                    borderColor: 'var(--paper-border)',
+                    color: 'var(--paper-accent)',
+                  }}
+                >
+                  Siguiente capítulo →
+                </button>
+              </div>
+            )}
+          </article>
+        </div>
       </div>
 
       {/* Consola Flotante Inferior de Audiolibro */}
@@ -820,7 +1284,6 @@ export function ReaderClient({
             </SheetDescription>
           </div>
 
-          {/* Formulario para el renglón activo */}
           <div className="p-5 border-b border-white/10 bg-[#1B1611]/70 space-y-3">
             <div className="flex items-center justify-between text-[11px]">
               <span className="font-mono-num text-[#E5A962]">
@@ -863,7 +1326,6 @@ export function ReaderClient({
             </div>
           </div>
 
-          {/* Lista de notas guardadas */}
           <div className="flex-1 overflow-y-auto p-5 space-y-3">
             {notas.length === 0 ? (
               <div className="py-12 text-center text-xs text-[#857B70]">

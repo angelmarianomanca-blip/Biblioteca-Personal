@@ -72,6 +72,7 @@ export function UploadPdfModal({
     activeDisciplinas[0]?.id ?? 1
   );
   const [piel, setPiel] = useState<PielLiteraria>('marfil');
+  const [usarIA, setUsarIA] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -298,7 +299,11 @@ export function UploadPdfModal({
     try {
       let res: Response;
       if (mode === 'real' && uploadToken && chunksReady) {
-        setChunkStatus('Ensamblando PDF y extrayendo texto editorial en servidor...');
+        setChunkStatus(
+          usarIA
+            ? 'Aplicando Plantilla Editorial + IA (títulos, subtítulos, ejemplos, prácticas)...'
+            : 'Aplicando Plantilla Editorial y generando índice de capítulos...'
+        );
         res = await fetch(`/api/ingesta/${uploadToken}/finalizar`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -308,6 +313,7 @@ export function UploadPdfModal({
             subtitulo: subtitulo.trim(),
             disciplinaId: Number(disciplinaId),
             pielPredeterminada: piel,
+            usarIA,
           }),
         });
       } else {
@@ -490,6 +496,24 @@ export function UploadPdfModal({
                 />
               </div>
 
+              <label className="flex items-start gap-3 rounded-xl bg-[#100D0A] border border-white/10 px-3.5 py-2.5 cursor-pointer hover:border-[#D86928]/45 transition">
+                <input
+                  type="checkbox"
+                  checked={usarIA}
+                  onChange={(e) => setUsarIA(e.target.checked)}
+                  className="mt-0.5 accent-[#D86928] cursor-pointer"
+                />
+                <div className="leading-snug">
+                  <span className="block text-xs font-semibold text-[#F4EFE6]">
+                    Plantilla Editorial Inteligente (+ IA)
+                  </span>
+                  <span className="block text-[11px] text-[#857B70]">
+                    Detecta y separa automáticamente títulos, subtítulos (anclables en el
+                    índice), ejemplos, prácticas, comentarios, citas, notas y listas.
+                  </span>
+                </div>
+              </label>
+
               {errorMsg && (
                 <p className="text-xs text-[#E57838] bg-[#D86928]/10 border border-[#D86928]/30 rounded-xl px-3.5 py-2.5">
                   {errorMsg}
@@ -551,6 +575,24 @@ export function UploadPdfModal({
                     El papel digital honra siglos de oficio impresor para que la lectura
                     prolongada sea un descanso y jamás una fatiga ocular.
                   </p>
+                  <div
+                    className="mt-3 rounded-xl border-l-2 px-3 py-2 text-xs"
+                    style={{
+                      borderColor: 'var(--paper-accent)',
+                      backgroundColor: 'var(--spot-bg)',
+                    }}
+                  >
+                    <span
+                      className="block text-[9px] uppercase tracking-[0.2em] font-semibold mb-0.5"
+                      style={{ color: 'var(--paper-accent)' }}
+                    >
+                      EJEMPLO · PRÁCTICA · COMENTARIO
+                    </span>
+                    <span className="font-editorial text-[13px] opacity-90">
+                      Cada sección especial queda diferenciada en su propio bloque y
+                      anclada al índice lateral.
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
